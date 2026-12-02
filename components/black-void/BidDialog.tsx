@@ -184,7 +184,7 @@ export default function BidDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px] border-purple-500/40 bg-card/95 backdrop-blur-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[500px] border-purple-500/40 bg-card/95 backdrop-blur-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg font-bold text-purple-300">
             {isBuyoutOnly ? (

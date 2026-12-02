@@ -194,7 +194,7 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px] border-border/40 bg-card/95 backdrop-blur-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[500px] border-border/40 bg-card/95 backdrop-blur-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl font-bold">
             <Scroll className="h-5 w-5 text-primary" />

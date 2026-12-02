@@ -199,7 +199,7 @@ export default function ItemListingDialog({
         onClose()
       }
     }}>
-      <DialogContent className="sm:max-w-[500px] border-purple-500/40 bg-card/95 backdrop-blur-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[500px] border-purple-500/40 bg-card/95 backdrop-blur-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl font-bold text-purple-300">
             <PackagePlus className="h-5 w-5 text-purple-400" />
