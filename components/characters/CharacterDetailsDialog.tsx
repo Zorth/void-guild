@@ -528,7 +528,7 @@ export default function CharacterDetailsDialog({
 
               {/* 4. Streaks & Origin Summary */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3.5 rounded-lg bg-card/60 border border-border/70 flex items-center gap-3">
+                <div className="p-3.5 rounded-lg bg-card/60 border border-border/70 flex flex-col items-start gap-2.5 min-w-0">
                   <div className="h-10 w-10 rounded-full bg-purple-500/15 border border-purple-500/30 flex items-center justify-center shrink-0 overflow-hidden">
                     {(() => {
                       const matchedWorld = char.originWorld
@@ -546,7 +546,7 @@ export default function CharacterDetailsDialog({
                       return <Compass className="h-5 w-5 text-purple-400" />
                     })()}
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 w-full">
                     <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                       Home World
                     </div>
@@ -555,12 +555,12 @@ export default function CharacterDetailsDialog({
                         <Link
                           href={`/world/${encodeURIComponent(char.originWorld)}`}
                           onClick={onClose}
-                          className="text-sm font-bold text-purple-300 hover:text-purple-200 hover:underline truncate block"
+                          className="text-sm font-bold text-purple-300 hover:text-purple-200 hover:underline break-words block"
                         >
                           {char.originWorld}
                         </Link>
                       ) : (
-                        <div className="text-sm font-bold text-foreground truncate">
+                        <div className="text-sm font-bold text-foreground break-words">
                           {char.originWorld}
                         </div>
                       )
@@ -575,11 +575,11 @@ export default function CharacterDetailsDialog({
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-lg bg-card/60 border border-border/70 flex items-center gap-3">
+                <div className="p-3.5 rounded-lg bg-card/60 border border-border/70 flex flex-col items-start gap-2.5 min-w-0">
                   <div className="h-10 w-10 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
                     <Globe className="h-5 w-5 text-amber-500" />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 w-full">
                     <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                       World Streak
                     </div>
@@ -595,7 +595,7 @@ export default function CharacterDetailsDialog({
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-lg bg-card/60 border border-border/70 flex items-center gap-3">
+                <div className="p-3.5 rounded-lg bg-card/60 border border-border/70 flex flex-col items-start gap-2.5 min-w-0">
                   <div className="h-10 w-10 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0 overflow-hidden">
                     {profile.bestFriend?.avatarUrl ? (
                       <img
@@ -607,13 +607,13 @@ export default function CharacterDetailsDialog({
                       <Heart className="h-5 w-5 text-rose-400 fill-rose-400/20" />
                     )}
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 w-full">
                     <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                       Best Friend
                     </div>
                     {profile.bestFriend ? (
                       <div>
-                        <div className="text-sm font-bold text-foreground truncate">
+                        <div className="text-sm font-bold text-foreground break-words">
                           {profile.bestFriend.name}
                           <span className="text-xs font-normal text-muted-foreground ml-1.5">
                             (Lvl {profile.bestFriend.lvl}
