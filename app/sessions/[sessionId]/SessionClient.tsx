@@ -43,6 +43,7 @@ import remarkGfm from 'remark-gfm'
 // Sub-components
 import AttendingCharactersList from '@/components/sessions/details/AttendingCharactersList'
 import InterestedPlayersList from '@/components/sessions/details/InterestedPlayersList'
+import SessionPlayersDialog from '@/components/sessions/details/SessionPlayersDialog'
 import SessionManagement from '@/components/sessions/details/SessionManagement'
 import SessionJoinForm from '@/components/sessions/details/SessionJoinForm'
 import QuestList from '@/components/quests/QuestList'
@@ -1364,8 +1365,14 @@ export default function SessionClient() {
               </Card>
 
               <Card>
-                <CardHeader>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0">
                   <CardTitle className="text-xl font-semibold">Interested Players</CardTitle>
+                  <SessionPlayersDialog
+                    attendingCharacters={session.attendingCharacters || []}
+                    interestedPlayers={currentInterestedPlayers}
+                    userMetadata={userMetadata}
+                    system={session.system}
+                  />
                 </CardHeader>
                 <CardContent>
                   <InterestedPlayersList 

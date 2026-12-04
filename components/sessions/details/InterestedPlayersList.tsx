@@ -18,7 +18,7 @@ export default function InterestedPlayersList({ interestedPlayers, userMetadata 
     <TooltipProvider delayDuration={100}>
       <ul className="grid grid-cols-1 gap-3">
         {interestedPlayers.map((player) => (
-          <Tooltip key={player.userId}>
+          <Tooltip key={player.userId} disableHoverableContent>
             <TooltipTrigger asChild>
               <li className="flex items-center justify-between p-4 rounded-lg border bg-muted/20 cursor-help hover:bg-muted/30 transition-colors">
                 <div className="font-bold">{userMetadata?.[player.userId]?.name || player.username}</div>

@@ -44,6 +44,25 @@ export const listCharactersByUserId = query({
   },
 })
 
+export const listCharactersByUserIds = query({
+  args: { userIds: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity()
+    if (!identity) return []
+
+    const userIds = Array.from(new Set(args.userIds)).slice(0, 100)
+    const perUser = await Promise.all(
+      userIds.map((userId) =>
+        ctx.db
+          .query('characters')
+          .withIndex('by_userId', (q) => q.eq('userId', userId))
+          .take(100)
+      )
+    )
+    return perUser.flat()
+  },
+})
+
 export const listAllCharacters = query({
   args: {},
   handler: async (ctx) => {

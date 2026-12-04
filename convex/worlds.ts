@@ -199,11 +199,10 @@ export const getReputationData = query({
     
     if (!world) return null
 
-    const isAdminUser = user ? await isAdmin(ctx) : false
-    const isOwner = user?.subject === world.owner || isAdminUser
+    const isOwner = !!user && user.subject === world.owner
     const isVisible = world.reputationVisible ?? false
 
-    // If reputation is not visible and user is not owner/admin, return only basic info
+    // If reputation is not visible and user is not the world owner, return only basic info
     if (!isVisible && !isOwner) {
         return { 
             worldId: world._id,

@@ -34,6 +34,9 @@ export function UserCharacterPreview({ userId }: { userId: string }) {
                                     />
                                 )}
                                 <span className="font-medium text-foreground">{char.name}</span>
+                                {char.class && (
+                                    <span className="text-xs text-muted-foreground">{char.class}</span>
+                                )}
                             </div>
                             <span 
                                 className="inline-flex align-middle justify-center w-14 rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap"
@@ -52,7 +55,7 @@ export function UserCharacterPreview({ userId }: { userId: string }) {
 export function UserItem({ a, displayName }: { a: Doc<'availability'>; displayName: string }) {
     return (
         <TooltipProvider delayDuration={100}>
-            <Tooltip>
+            <Tooltip disableHoverableContent>
                 <TooltipTrigger asChild>
                     <li className="text-sm flex items-center gap-2 bg-muted/30 px-2 py-1 rounded-md cursor-help hover:bg-muted/50 transition-colors">
                         <User className="h-3 w-3" /> {displayName}
