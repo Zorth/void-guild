@@ -112,7 +112,7 @@ export const syncSessionToDiscord = internalAction({
     } else if (session.quests && session.quests.length > 0) {
         // Show only up to 5 quests to avoid exceeding 2000 char limit
         const displayedQuests = session.quests.slice(0, 5);
-        questContent = "\n## Quests\n" + displayedQuests.map((q: any) => {
+        questContent = "\n## Quests\n-# vote with /vote-quest\n" + displayedQuests.map((q: any) => {
           const qLevel = getQuestLevelStr(q);
           let str = `• **${q.name}** (${qLevel})`;
           if (q.description) {
