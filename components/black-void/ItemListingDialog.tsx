@@ -140,6 +140,8 @@ export default function ItemListingDialog({
     setLastSubmittedName(null)
   }
 
+  const isBuyoutOnly = !(parseFloat(startingBid) > 0)
+
   const handleSubmit = async (e: React.FormEvent, listAnother = false) => {
     e.preventDefault()
     const targetCharId = selectedCharId || characterId
@@ -170,7 +172,7 @@ export default function ItemListingDialog({
         nethysUrl: nethysUrl || undefined,
         startingBid: startGp,
         buyoutPrice: buyoutGp,
-        durationDays,
+        durationDays: isBuyoutOnly ? undefined : durationDays,
       })
 
       if (listAnother) {
@@ -369,6 +371,12 @@ export default function ItemListingDialog({
             * Must specify at least a Starting Bid or a Buyout Price.
           </p>
 
+          {isBuyoutOnly ? (
+            <div className="p-2.5 rounded-md bg-purple-950/40 border border-purple-500/20 text-xs text-purple-300 flex items-center gap-2">
+              <Clock className="h-4 w-4 text-purple-400 shrink-0" />
+              <span>Buyout-only listings have no duration and stay listed until bought or cancelled.</span>
+            </div>
+          ) : (
           <div className="space-y-1.5">
             <div className="flex justify-between items-center">
               <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
@@ -392,6 +400,7 @@ export default function ItemListingDialog({
               <span>30 Days (Max)</span>
             </div>
           </div>
+          )}
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
