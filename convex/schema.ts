@@ -623,6 +623,11 @@ export default defineSchema({
         updatedAt: v.number(),
     }).index('by_mapId_cellKey', ['mapId', 'cellKey'])
       .index('by_mapId', ['mapId']),
+    // Precomputed rankings so reactive queries read one small document instead of scanning a whole table.
+    leaderboardCache: defineTable({
+        key: v.string(),
+        orderedCharacterIds: v.array(v.id('characters')), // best rank first
+    }).index('by_key', ['key']),
 })
 
 

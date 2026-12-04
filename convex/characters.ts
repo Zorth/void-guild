@@ -120,16 +120,49 @@ export const listGuildmasters = query({
   },
 })
 
+const CHARACTER_RANKS_KEY = 'characterRanks'
+
+/**
+ * Reads the precomputed ranking (see refreshCharacterRanks) instead of scanning every character,
+ * so this subscription only re-runs when the ranking itself changes.
+ */
 export const getCharacterLeaderboardRanks = query({
   args: {},
   handler: async (ctx) => {
-    const characters = await ctx.db.query('characters').collect()
-    const sorted = [...characters].sort((a, b) => b.lvl - a.lvl || (b.xp ?? 0) - (a.xp ?? 0))
+    const cache = await ctx.db
+      .query('leaderboardCache')
+      .withIndex('by_key', (q) => q.eq('key', CHARACTER_RANKS_KEY))
+      .first()
     const ranks: Record<string, number> = {}
-    sorted.forEach((char, index) => {
-      ranks[char._id] = index + 1
+    cache?.orderedCharacterIds.forEach((id, index) => {
+      ranks[id] = index + 1
     })
     return ranks
+  },
+})
+
+/** Cron-driven: recompute the character ranking and only write when the order actually changed. */
+export const refreshCharacterRanks = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const characters = await ctx.db.query('characters').take(8192)
+    const orderedCharacterIds = characters
+      .sort((a, b) => b.lvl - a.lvl || (b.xp ?? 0) - (a.xp ?? 0))
+      .map((c) => c._id)
+
+    const cache = await ctx.db
+      .query('leaderboardCache')
+      .withIndex('by_key', (q) => q.eq('key', CHARACTER_RANKS_KEY))
+      .first()
+
+    if (!cache) {
+      await ctx.db.insert('leaderboardCache', { key: CHARACTER_RANKS_KEY, orderedCharacterIds })
+      return
+    }
+    const unchanged =
+      cache.orderedCharacterIds.length === orderedCharacterIds.length &&
+      cache.orderedCharacterIds.every((id, i) => id === orderedCharacterIds[i])
+    if (!unchanged) await ctx.db.patch(cache._id, { orderedCharacterIds })
   },
 })
 

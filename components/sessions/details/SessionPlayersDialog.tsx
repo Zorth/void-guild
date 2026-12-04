@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from 'convex/react'
 import { Users } from 'lucide-react'
 import { api } from '@/convex/_generated/api'
@@ -143,7 +143,9 @@ export default function SessionPlayersDialog({ attendingCharacters, interestedPl
     () => [...signedUpPlayers, ...interestedOnly].map((p) => p.userId),
     [signedUpPlayers, interestedOnly]
   )
-  const characters = useQuery(api.characters.listCharactersByUserIds, userIds.length > 0 ? { userIds } : 'skip')
+  const [open, setOpen] = useState(false)
+  // Only subscribe while the dialog is open so closed dialogs cost no reads.
+  const characters = useQuery(api.characters.listCharactersByUserIds, open && userIds.length > 0 ? { userIds } : 'skip')
 
   const charactersByUser = useMemo(() => {
     const map = new Map<string, Doc<'characters'>[]>()
@@ -158,7 +160,7 @@ export default function SessionPlayersDialog({ attendingCharacters, interestedPl
   const total = signedUpPlayers.length + interestedOnly.length
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="ghost" size="icon" className="h-8 w-8" title="View all players and their characters" aria-label="View all players and their characters">
           <Users className="h-4 w-4" />

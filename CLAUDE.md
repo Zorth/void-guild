@@ -29,6 +29,8 @@ All backend code in `convex/` must strictly adhere to the following platform res
 * **Bounded Queries**: Unbounded table queries MUST use `.take(n)` or `.paginate(...)`. Never rely on `.collect()` for growing collections.
 * **Event-Driven Updates (No Polling Loops)**: **NEVER** use `setInterval` or continuous background polling to trigger mutations or query re-evaluations. Trigger syncs and evaluations strictly on user actions (clicks, page loads, auth state changes).
 * **Client-Side Throttling**: Heavy sync mutations (e.g. `users.syncUser`) MUST be guarded by client-side throttling (e.g. 5-minute `sessionStorage` cooldown) to prevent repeated backend calls during SPA navigation.
+* **Reactive Scan Cost**: A subscribed query re-runs in full whenever any document it read changes, so a full-table scan in a `query` is re-billed for every open tab on every write. Never scan `characters`, `sessions`, `users` or `worlds` in a reactive query; read a precomputed document instead (see `leaderboardCache` / `refreshCharacterRanks`), and skip subscriptions (`useQuery(..., 'skip')`) for UI that isn't visible (e.g. closed dialogs).
+* **Enforced Check**: `npm run check:convex` fails on new unindexed `.query(...).collect()` calls (baseline in `scripts/convex-reads-baseline.json`). Run it with `npx tsc --noEmit` before finishing any Convex change.
 * **Diff Validation**: Before calling `ctx.db.patch()`, verify that field values have actually changed (`isDiff`) to eliminate zero-change database write transactions.
 
 ---
@@ -65,6 +67,7 @@ All backend code in `convex/` must strictly adhere to the following platform res
 ## 5. Code Quality & Verification
 
 * **Strict TypeScript**: Run `npx tsc --noEmit` before declaring any task complete. 0 errors allowed.
+* **Read Check**: Run `npm run check:convex` (no new unindexed `.collect()` calls).
 * **Production Build**: Run `npm run build` to ensure static page generation and Next.js bundle succeed cleanly.
 * **Single-Source Docstrings**: Preserve existing comments and docstrings.
 * **Error Handling**: Log and address root causes—never wrap failing logic in empty `catch` blocks or dummy fallbacks.

@@ -7,7 +7,8 @@
     "dev": "next dev -p 3001",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "check:convex": "node scripts/check-convex-reads.mjs"
   },
   "dependencies": {
     "@clerk/backend": "^3.35.1",

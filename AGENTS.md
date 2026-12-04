@@ -30,6 +30,8 @@ All backend code in `convex/` must strictly adhere to the following platform res
 * **Date & Status Indexing**: Use `.index('by_date', ['date'])` and `.index('by_locked', ['locked'])` on `sessions` whenever checking monthly session caps, active session rosters, or streaks. Avoid in-memory `.filter()` over all historical sessions.
 * **Event-Driven Updates (No Polling Loops)**: **NEVER** use `setInterval` or continuous background polling to trigger mutations or query re-evaluations. Trigger syncs and evaluations strictly on user actions (clicks, page loads, auth state changes).
 * **Client-Side Throttling**: Heavy sync mutations (e.g. `users.syncUser`) MUST be guarded by client-side throttling (e.g. 5-minute `sessionStorage` cooldown) to prevent repeated backend calls during SPA navigation.
+* **Reactive Scan Cost**: A subscribed query re-runs in full whenever any document it read changes, so a full-table scan in a `query` is re-billed for every open tab on every write. Never scan `characters`, `sessions`, `users` or `worlds` in a reactive query; read a precomputed document instead (see `leaderboardCache` / `refreshCharacterRanks`), and skip subscriptions (`useQuery(..., 'skip')`) for UI that isn't visible (e.g. closed dialogs).
+* **Enforced Check**: `npm run check:convex` fails on new unindexed `.query(...).collect()` calls (baseline in `scripts/convex-reads-baseline.json`). Run it with `npx tsc --noEmit` before finishing any Convex change.
 * **Diff Validation**: Before calling `ctx.db.patch()`, verify that field values have actually changed (`isDiff`) to eliminate zero-change database write transactions.
 
 ---

@@ -33,4 +33,14 @@ crons.interval(
   internal.blackVoid.closeExpiredListings
 );
 
+/**
+ * Recompute the character leaderboard ranking used by character cards.
+ * Replaces a per-subscriber full table scan with one scan per interval.
+ */
+crons.interval(
+  "refresh character ranks",
+  { minutes: 30 },
+  internal.characters.refreshCharacterRanks
+);
+
 export default crons;
