@@ -84,6 +84,17 @@ export default defineSchema({
             claimedBy: v.optional(v.id("characters")),
             claimedByCharacters: v.optional(v.array(v.id("characters"))),
         }))),
+        lootDistribution: v.optional(v.object({
+            excludedCharacters: v.optional(v.array(v.id("characters"))),
+            characterWeights: v.optional(v.array(v.object({
+                characterId: v.id("characters"),
+                percent: v.number(),
+            }))),
+            itemExclusions: v.optional(v.array(v.object({
+                lootId: v.string(),
+                characterIds: v.array(v.id("characters")),
+            }))),
+        })),
         guildmasterCut: v.optional(v.object({
             characterId: v.id("characters"),
             claimed: v.optional(v.boolean()),

@@ -1101,7 +1101,7 @@ export default function SessionClient() {
                                         )}
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
-                                        {isOwnerOrAdmin && (
+                                        {session.isOwner && (
                                             <Button
                                                 size="sm"
                                                 variant="outline"

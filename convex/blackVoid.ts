@@ -3,6 +3,7 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import { Doc, Id } from './_generated/dataModel'
 import { isAdmin } from './roles'
+import { computeLootShares } from './lootDistribution'
 import { adjustCharacterMoney, parseGpAmount } from './moneyHelpers'
 import { calculateVoidReward } from './voidObjectives'
 
@@ -266,12 +267,9 @@ export const getUserBlackVoidNotifications = query({
                 for (const sess of userAttendedSessions) {
                     const lootList = sess.loot || []
                     const attendingCount = (sess.characters || []).length || 1
-                    const totalLootValue = lootList.reduce((sum, item) => {
-                        const baseVal = (item.isGood || item.isCurrency) ? item.valueGP : item.valueGP / 2
-                        const qty = (item.quantity ?? 1) * (item.isPerCharacter ? attendingCount : 1)
-                        return sum + baseVal * qty
-                    }, 0)
-                    const sharePerPlayer = totalLootValue / attendingCount
+                    const lootShares = computeLootShares(lootList, (sess.characters || []) as string[], sess.lootDistribution)
+                    const totalLootValue = lootShares.totalValue
+                    const sharePerPlayer = lootShares.shares[char._id] ?? 0
                     const userClaimedValue = lootList.reduce((sum, item) => {
                         if (item.isCurrency) return sum
                         const val = item.isGood ? item.valueGP : item.valueGP / 2
@@ -1062,11 +1060,8 @@ export const markAllCharacterTransactionsClaimed = mutation({
 
                     const lootList = sess.loot || []
                     const attendingCount = (sess.characters || []).length || 1
-                    const totalLootValue = lootList.reduce((sum, item) => {
-                        const baseVal = (item.isGood || item.isCurrency) ? item.valueGP : item.valueGP / 2
-                        const qty = (item.quantity ?? 1) * (item.isPerCharacter ? attendingCount : 1)
-                        return sum + baseVal * qty
-                    }, 0)
+                    const lootShares = computeLootShares(lootList, (sess.characters || []) as string[], sess.lootDistribution)
+                    const totalLootValue = lootShares.totalValue
                     const cutVal = Math.round(totalLootValue * 0.2 * 100) / 100
                     totalDeltaGp += cutVal
                     count++
@@ -1121,13 +1116,10 @@ export const markAllCharacterTransactionsClaimed = mutation({
 
             const lootList = sess.loot || []
             const attendingCount = characters.length
-            const totalLootValue = lootList.reduce((sum, item) => {
-                const baseVal = (item.isGood || item.isCurrency) ? item.valueGP : item.valueGP / 2
-                const qty = (item.quantity ?? 1) * (item.isPerCharacter ? attendingCount : 1)
-                return sum + baseVal * qty
-            }, 0)
+            const lootShares = computeLootShares(lootList, (sess.characters || []) as string[], sess.lootDistribution)
+            const totalLootValue = lootShares.totalValue
 
-            const sharePerPlayer = totalLootValue / attendingCount
+            const sharePerPlayer = lootShares.shares[args.characterId] ?? 0
             const userClaimedValue = lootList.reduce((sum, item) => {
                 if (item.isCurrency) return sum
                 const val = item.isGood ? item.valueGP : item.valueGP / 2
@@ -1390,11 +1382,8 @@ export const getCharacterTransactions = query({
 
                 const lootList = sess.loot || []
                 const attendingCount = (sess.characters || []).length
-                const totalLootValue = lootList.reduce((sum, item) => {
-                    const baseVal = (item.isGood || item.isCurrency) ? item.valueGP : item.valueGP / 2
-                    const qty = (item.quantity ?? 1) * (item.isPerCharacter ? attendingCount : 1)
-                    return sum + baseVal * qty
-                }, 0)
+                const lootShares = computeLootShares(lootList, (sess.characters || []) as string[], sess.lootDistribution)
+                const totalLootValue = lootShares.totalValue
 
                 // 20% extra compensated loot worth
                 const cutVal = Math.round(totalLootValue * 0.2 * 100) / 100
@@ -1483,13 +1472,10 @@ export const getCharacterTransactions = query({
                 const attendingCount = (sess.characters || []).length || 1
 
                 // Total session loot value
-                const totalLootValue = lootList.reduce((sum, item) => {
-                    const baseVal = (item.isGood || item.isCurrency) ? item.valueGP : item.valueGP / 2
-                    const qty = (item.quantity ?? 1) * (item.isPerCharacter ? attendingCount : 1)
-                    return sum + baseVal * qty
-                }, 0)
+                const lootShares = computeLootShares(lootList, (sess.characters || []) as string[], sess.lootDistribution)
+                const totalLootValue = lootShares.totalValue
 
-                const sharePerPlayer = totalLootValue / attendingCount
+                const sharePerPlayer = lootShares.shares[args.characterId] ?? 0
 
                 // Items claimed by THIS character (Currency is auto-distributed and never treated as a claimed physical item)
                 const characterClaimedItems = lootList.filter((item) =>

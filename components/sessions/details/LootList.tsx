@@ -24,11 +24,14 @@ import {
     Sparkles, 
     Package,
     Shield,
-    Search 
+    Search,
+    SlidersHorizontal
 } from 'lucide-react'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { computeLootShares, getItemRecipients, isDistributionActive, type LootDistribution } from '@/convex/lootDistribution'
+import LootDistributionDialog from './LootDistributionDialog'
 
 interface AoNItemResult {
     id: string;
@@ -107,6 +110,8 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
     const [isSearchingAon, setIsSearchingAon] = useState(false)
 
     const loot = (session as any).loot as LootItem[] || []
+    const distribution = (session as any).lootDistribution as LootDistribution | undefined
+    const attendingIds = useMemo(() => session.attendingCharacters.map((c) => c._id as string), [session.attendingCharacters])
 
     const userCharacterInSession = useMemo(() => {
         return session.attendingCharacters.find(c => userCharacterIds.has(c._id))
@@ -335,23 +340,14 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
         const attendingCount = session.attendingCharacters.length
         if (attendingCount === 0) return null
 
-        let totalCash = 0
-        let totalItemsResale = 0
-
-        for (const item of loot) {
-            const isGoodOrCurrency = item.isGood || item.isCurrency
-            const baseVal = isGoodOrCurrency ? item.valueGP : item.valueGP / 2
-            const qty = (item.quantity ?? 1) * (item.isPerCharacter ? attendingCount : 1)
-            const itemTotal = baseVal * qty
-            if (item.isCurrency) {
-                totalCash += itemTotal
-            } else {
-                totalItemsResale += itemTotal
-            }
-        }
-
-        const totalValue = totalCash + totalItemsResale
-        const sharePerPlayer = totalValue / attendingCount
+        const { totalValue, totalCash, totalItemsResale, shares } = computeLootShares(
+            loot,
+            session.attendingCharacters.map((c) => c._id),
+            distribution,
+        )
+        const sharePerPlayer = userCharacterInSession
+            ? (shares[userCharacterInSession._id] ?? 0)
+            : totalValue / attendingCount
 
         // Claimed items (trade goods at 100%, gear at 50% resale) claimed by THIS character deduct from their cash payout
         let userClaimedValue = 0
@@ -379,7 +375,7 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
             userClaimedValue,
             guildmasterCutValue,
         }
-    }, [loot, session.attendingCharacters.length, userCharacterInSession])
+    }, [loot, distribution, session.attendingCharacters, userCharacterInSession])
 
     const userClaimedItems = useMemo(() => {
         if (!userCharacterInSession) return []
@@ -840,10 +836,13 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                 <div className="grid gap-3">
                     {loot.map((item) => {
                         const isGoodOrCurrency = item.isGood || item.isCurrency
-                        const itemQty = Math.max(1, (item.quantity ?? 1) * (item.isPerCharacter ? session.attendingCharacters.length : 1))
+                        const itemQty = Math.max(1, (item.quantity ?? 1) * (item.isPerCharacter ? getItemRecipients(item.id, attendingIds, distribution).length : 1))
                         const resaleValue = isGoodOrCurrency ? item.valueGP : item.valueGP / 2
                         const totalItemValue = resaleValue * itemQty
 
+                        const itemRecipients = getItemRecipients(item.id, attendingIds, distribution)
+                        const excludedFromItem = session.attendingCharacters.filter(c => !itemRecipients.includes(c._id))
+                        const userExcludedFromItem = Boolean(userCharacterInSession && !itemRecipients.includes(userCharacterInSession._id))
                         const claimedList = item.claimedByCharacters && item.claimedByCharacters.length > 0
                             ? item.claimedByCharacters
                             : (item.claimedBy ? [item.claimedBy] : [])
@@ -958,6 +957,11 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                         <span>
                                             worth {itemQty > 1 ? `${formatGP(item.valueGP * itemQty)} (${formatGP(item.valueGP)} each)` : formatGP(item.valueGP)}
                                         </span>
+                                        {excludedFromItem.length > 0 && (
+                                            <span className="text-[10px] text-amber-300/80 italic">
+                                                excludes {excludedFromItem.map(c => c.name).join(', ')}
+                                            </span>
+                                        )}
                                     </div>
 
                                     {/* Row 3: Claiming & slots section */}
@@ -999,7 +1003,11 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                         </div>
 
                                         <div className="shrink-0 ml-auto">
-                                            {remainingSlots > 0 && userCharacterInSession ? (
+                                            {userExcludedFromItem ? (
+                                                <span className="text-[10px] text-muted-foreground font-medium">
+                                                    Excluded
+                                                </span>
+                                            ) : remainingSlots > 0 && userCharacterInSession ? (
                                                 <Button 
                                                     size="sm" 
                                                     variant="outline" 
@@ -1138,9 +1146,31 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                             title="Clear all loot entries from session"
                         >
                             <Trash2 className="h-3.5 w-3.5" />
-                            <span>Clear All Loot</span>
+                            <span>Clear</span>
                         </Button>
                     ) : <div />}
+                    <div className="flex items-center gap-2">
+                    {session.isOwner && (
+                        <LootDistributionDialog
+                            sessionId={session._id}
+                            loot={loot}
+                            characters={session.attendingCharacters}
+                            distribution={distribution}
+                            trigger={
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    title="Edit loot distribution"
+                                    className={cn(
+                                        "h-8 w-8 p-0 cursor-pointer",
+                                        isDistributionActive(distribution) && "border-primary/60 text-primary"
+                                    )}
+                                >
+                                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                                </Button>
+                            }
+                        />
+                    )}
                     <Dialog open={isGuildmasterDialogOpen} onOpenChange={setIsGuildmasterDialogOpen}>
                         <DialogTrigger asChild>
                             <Button 
@@ -1213,6 +1243,7 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                             </DialogFooter>
                         </DialogContent>
                     </Dialog>
+                    </div>
                 </div>
             )}
         </div>

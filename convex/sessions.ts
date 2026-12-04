@@ -3,6 +3,7 @@ import { v } from 'convex/values'
 import { Doc, Id } from './_generated/dataModel'
 import { internal } from './_generated/api'
 import { isAdmin, isGameMaster, isMember, extractClaim } from './roles'
+import { getItemRecipients } from './lootDistribution'
 import { applyContributionHelper } from './voidObjectives'
 import { formatUserDisplayName } from './users'
 import { adjustCharacterMoney, parseGpAmount } from './moneyHelpers'
@@ -2399,7 +2400,13 @@ export const clearAllLoot = mutation({
       throw new Error('Only the session owner or an admin can clear loot.')
     }
 
-    await ctx.db.patch(args.sessionId, { loot: [] })
+    const itemExclusions = session.lootDistribution?.itemExclusions
+    await ctx.db.patch(args.sessionId, {
+      loot: [],
+      ...(session.lootDistribution && itemExclusions?.length
+        ? { lootDistribution: { ...session.lootDistribution, itemExclusions: [] } }
+        : {}),
+    })
   },
 })
 
@@ -2427,7 +2434,11 @@ export const claimLoot = mutation({
 
     const loot = (session.loot || []).map((item) => {
       if (item.id === args.lootId) {
-        const totalQty = Math.max(1, (item.quantity ?? 1) * (item.isPerCharacter ? (session.characters?.length || 1) : 1))
+        const recipients = getItemRecipients(item.id, session.characters || [], session.lootDistribution)
+        if (!recipients.includes(args.characterId)) {
+          throw new Error('The session owner excluded this character from this loot')
+        }
+        const totalQty = Math.max(1, (item.quantity ?? 1) * (item.isPerCharacter ? (recipients.length || 1) : 1))
         const currentClaimed = item.claimedByCharacters && item.claimedByCharacters.length > 0
           ? [...item.claimedByCharacters]
           : (item.claimedBy ? [item.claimedBy] : [])
@@ -2497,6 +2508,47 @@ export const unclaimLoot = mutation({
     })
 
     await ctx.db.patch(args.sessionId, { loot })
+  },
+})
+
+export const setLootDistribution = mutation({
+  args: {
+    sessionId: v.id('sessions'),
+    excludedCharacters: v.array(v.id('characters')),
+    characterWeights: v.array(v.object({
+      characterId: v.id('characters'),
+      percent: v.number(),
+    })),
+    itemExclusions: v.array(v.object({
+      lootId: v.string(),
+      characterIds: v.array(v.id('characters')),
+    })),
+  },
+  handler: async (ctx, args) => {
+    const user = await ctx.auth.getUserIdentity()
+    if (!user) throw new Error('Not authenticated')
+
+    const session = await ctx.db.get(args.sessionId)
+    if (!session) throw new Error('Session not found')
+    if (session.owner !== user.subject) {
+      throw new Error('Only the session owner can edit the loot distribution.')
+    }
+
+    const attending = new Set<string>(session.characters || [])
+    const lootIds = new Set((session.loot || []).map((item) => item.id))
+    const excludedCharacters = args.excludedCharacters.filter((id) => attending.has(id))
+    const characterWeights = args.characterWeights
+      .filter((w) => attending.has(w.characterId) && w.percent !== 100)
+      .map((w) => ({ characterId: w.characterId, percent: Math.min(100, Math.max(0, w.percent)) }))
+    const itemExclusions = args.itemExclusions
+      .filter((e) => lootIds.has(e.lootId))
+      .map((e) => ({ lootId: e.lootId, characterIds: e.characterIds.filter((id) => attending.has(id)) }))
+      .filter((e) => e.characterIds.length > 0)
+
+    const isEmpty = excludedCharacters.length === 0 && characterWeights.length === 0 && itemExclusions.length === 0
+    await ctx.db.patch(args.sessionId, {
+      lootDistribution: isEmpty ? undefined : { excludedCharacters, characterWeights, itemExclusions },
+    })
   },
 })
 

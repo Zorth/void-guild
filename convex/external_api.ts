@@ -6,6 +6,7 @@ import { roundToTwoSigFigs, getNextValidBid } from './blackVoid'
 import { parseGpAmount } from './moneyHelpers'
 import { calculateVoidReward } from './voidObjectives'
 import { deletePinsForQuest } from './maps'
+import { computeLootShares } from './lootDistribution'
 
 async function validateKey(ctx: any, apiKey?: string) {
     if (!apiKey || apiKey.trim() === "") {
@@ -2009,11 +2010,8 @@ export const getBlackVoidCharacterLog = query({
 
                 const lootList = sess.loot || []
                 const attendingCount = (sess.characters || []).length
-                const totalLootValue = lootList.reduce((sum, item) => {
-                    const baseVal = (item.isGood || item.isCurrency) ? item.valueGP : item.valueGP / 2
-                    const qty = (item.quantity ?? 1) * (item.isPerCharacter ? attendingCount : 1)
-                    return sum + baseVal * qty
-                }, 0)
+                const lootShares = computeLootShares(lootList, (sess.characters || []) as string[], sess.lootDistribution)
+                const totalLootValue = lootShares.totalValue
 
                 const cutVal = Math.round(totalLootValue * 0.2 * 100) / 100
                 const total_cp = Math.round(cutVal * 100)
@@ -2110,13 +2108,10 @@ export const getBlackVoidCharacterLog = query({
                 const attendingCount = (sess.characters || []).length || 1
 
                 // Total session loot value
-                const totalLootValue = lootList.reduce((sum, item) => {
-                    const baseVal = (item.isGood || item.isCurrency) ? item.valueGP : item.valueGP / 2
-                    const qty = (item.quantity ?? 1) * (item.isPerCharacter ? attendingCount : 1)
-                    return sum + baseVal * qty
-                }, 0)
+                const lootShares = computeLootShares(lootList, (sess.characters || []) as string[], sess.lootDistribution)
+                const totalLootValue = lootShares.totalValue
 
-                const sharePerPlayer = totalLootValue / attendingCount
+                const sharePerPlayer = lootShares.shares[charId] ?? 0
 
                 // Items claimed by THIS character (Currency is auto-distributed and never treated as a claimed physical item)
                 const characterClaimedItems = lootList.filter((item) =>
@@ -2725,13 +2720,10 @@ export const markAllBlackVoidLogClaimed = mutation({
 
             const lootList = sess.loot || []
             const attendingCount = characters.length
-            const totalLootValue = lootList.reduce((sum, item) => {
-                const baseVal = (item.isGood || item.isCurrency) ? item.valueGP : item.valueGP / 2
-                const qty = (item.quantity ?? 1) * (item.isPerCharacter ? attendingCount : 1)
-                return sum + baseVal * qty
-            }, 0)
+            const lootShares = computeLootShares(lootList, (sess.characters || []) as string[], sess.lootDistribution)
+            const totalLootValue = lootShares.totalValue
 
-            const sharePerPlayer = totalLootValue / attendingCount
+            const sharePerPlayer = lootShares.shares[charId] ?? 0
             const userClaimedValue = lootList.reduce((sum, item) => {
                 if (item.isCurrency) return sum
                 const val = item.isGood ? item.valueGP : item.valueGP / 2
