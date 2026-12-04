@@ -36,7 +36,7 @@ https://guild.tarragon.be/api/external/v1
 * **GET** `/session/:sessionId/quotes` - List character quotes logged in a session.
 * **GET** `/session/:sessionId/state` - Get live initiative and clock state.
 * **POST** `/session` - Create a new session (GM/Admin). Body: `{ date?, level?, maxPlayers, system, location?, planning?, isPrivate?, isIntro?, isExpedition?, worldId?, inGameDate?: { year, month, day, era?, endYear?, endMonth?, endDay? } }`. *(Note: If `inGameDate` is omitted, it defaults automatically to the campaign world's current calendar date; if `isIntro` is true, level defaults automatically to 1 for Pathfinder or 3 for DnD).*
-* **POST** `/session/:sessionId/loot` - Add loot item to a session (Owner/Admin). Body: `{ name, valueGP, isGood, isPerCharacter?: boolean, link?: string, quantity?: number }`. *(Note: If `quantity` is greater than 1, multiple individual item instances are created. If `isPerCharacter` is true, each party character claims their own copy).*
+* **POST** `/session/:sessionId/loot` - Add loot item to a session (Owner/Admin). Body: `{ name, valueGP, isGood, isCurrency?: boolean, isPerCharacter?: boolean, link?: string, quantity?: number, fromQuest?: boolean }`. *(Note: `isCurrency` marks cash that is split automatically instead of being claimed as an item. How loot is split between attendees follows the session's `lootDistribution`.  If `quantity` is greater than 1, multiple individual item instances are created. If `isPerCharacter` is true, each party character claims their own copy).*
 * **POST** `/session/:sessionId/commendation` - Submit a character commendation. Body: `{ toCharacterId, category }`.
 * **PATCH** `/session/:sessionId` - Update session parameters (Owner/Admin). Body: `{ date?, level?, maxPlayers?, location?, locked?, planning?, isPrivate?, isIntro?, isExpedition?, inGameDate?: { year, month, day, era?, endYear?, endMonth?, endDay? } }`.
 * **PATCH** `/session/:sessionId/state` - Update initiative/clock (Owner/Admin). Body: `{ initiative?, currentIndex?, round?, timeSeconds?, isClockRunning?, multiplier? }`.
@@ -58,12 +58,12 @@ https://guild.tarragon.be/api/external/v1
 * **GET** `/world/:worldId/quests` - List all quests associated with a specific world.
 * **GET** `/quests` - List all quests (global "The Void" quests + world quests).
 * **GET** `/character-quests?characterId=...` - List character-issued quests (filter by `characterId` or list all).
-* **POST** `/quest` - Create a new quest. Body: `{ name, levelPF?, levelDnD?, worldId?, description?, questgiver?, reward?, rewardType?: "party" | "per_person", rewardMoneyGP?: number, rewardOther?: string, tags?, characterId? }`.
+* **POST** `/quest` - Create a new quest. Body: `{ name, levelPF?, levelDnD?, worldId?, description?, questgiver?, reward?, rewardType?: "party" | "per_person", rewardMoneyGP?: number, rewardOther?: string, tags?, characterId?, isDungeon?, isExpedition?, totalDungeonLevels?, showTotalDungeonLevels?, currentDungeonLevel?, dungeonEntrances?: [{ name, startLevel, levelPF?, levelDnD? }] }`.
 * **PATCH** `/world/:worldId/calendar` - Update world date. Body: `{ year, month, day }`.
-* **PATCH** `/quest/:questId` - Update quest status or details. Body: `{ isCompleted?, name?, description?, reward?, rewardType?, rewardMoneyGP?, rewardOther? }`.
+* **PATCH** `/quest/:questId` - Update quest status or details. Body: `{ isCompleted?, name?, description?, reward?, rewardType?, rewardMoneyGP?, rewardOther?, isDungeon?, isExpedition?, totalDungeonLevels?, showTotalDungeonLevels?, currentDungeonLevel?, dungeonEntrances? }`.
 
 ### The Black Void (Auction House & Market)
-* **GET** `/black-void/listings?type=item|service&status=active|completed` - List items and crafting services on The Black Void market.
+* **GET** `/black-void/listings?type=item|service&status=active|completed` - List items and crafting services on The Black Void market. Buyout-only listings created without `durationDays` have no `expiresAt` and never expire.
 * **GET** `/black-void/character/:characterId/transactions` - Get sold items and won auctions for a specific character.
 * **GET** `/black-void/character/:characterId/log` - Get full character sheet transaction log (created items, won items, services, sponsored quest reimbursements, completed quests to pay, Guildmaster cuts, session rewards & net gold loot cuts, monthly community objective rewards (only once the objective's month has ended), delivered standing service orders, won/lost bets, current money, and unclaimed count).
 * **POST** `/black-void/item` - Post an item listing (Owner of character). Body: `{ characterId, name, startingBid?, buyoutPrice?, durationDays?, description?, nethysUrl? }`. *(`durationDays` may be omitted only for buyout-only listings, which then never expire; listings that accept bids require it).*
@@ -169,6 +169,7 @@ The endpoint `POST /character/:characterId/sheet` (and `PATCH`) supports flexibl
   "planning": false,
   "isPrivate": false,
   "isIntro": true,
+  "isExpedition": false,
   "characters": ["jh7..."],
   "locked": false,
   "voidContribution": 15.0,
@@ -180,11 +181,17 @@ The endpoint `POST /character/:characterId/sheet` (and `PATCH`) supports flexibl
       "valueGP": 12,
       "isGood": true,
       "isPerCharacter": false,
+      "quantity": 1,
       "claimedBy": "jh7...",
       "claimedByCharacters": ["jh7..."],
       "link": "https://2e.aonprd.com/Equipment.aspx?ID=620"
     }
-  ]
+  ],
+  "lootDistribution": {
+    "excludedCharacters": [],
+    "characterWeights": [{ "characterId": "jh7...", "percent": 50 }],
+    "itemExclusions": [{ "lootId": "item_1740000000000_1", "characterIds": ["jh7..."] }]
+  }
 }
 ```
 
@@ -286,11 +293,34 @@ The endpoint `POST /character/:characterId/sheet` (and `PATCH`) supports flexibl
   "rewardType": "per_person",
   "rewardMoneyGP": 50,
   "rewardOther": "Scroll of Invisibility",
+  "isDungeon": false,
+  "isExpedition": false,
   "tags": ["stealth", "urban"],
   "owner": "user_...",
   "isCompleted": false
 }
 ```
+
+### Character Transaction Log (`GET /black-void/character/:characterId/log`)
+Top-level fields: `characterId`, `characterName`, `currentMoney`, `isGuildmaster`, `unclaimedCount`, `createdItems`, `wonItems`, `servicesOffered`, `sponsoredQuestReimbursements`, `completedQuestsToPay`, `guildmasterAreaGains`, `sessionRewards`, `voidObjectiveRewards`, `betsWon`, `betsLost`, `serviceOrders`.
+
+* `voidObjectiveRewards` only lists objectives whose month has ended (or that were already claimed); claiming an ongoing objective is rejected.
+* `serviceOrders` lists **delivered** standing service orders for the character:
+```json
+{
+  "_id": "bo7...",
+  "role": "provider",
+  "serviceName": "Enchanting",
+  "description": "Add +1 striking rune",
+  "counterpartName": "Kaelen",
+  "priceGp": 40,
+  "itemName": "Scroll of Invisibility",
+  "itemQty": 1,
+  "deliveredAt": 1757721600000,
+  "isClaimed": false
+}
+```
+  Providers receive `priceGp`; buyers pay `priceGp` and receive `itemName` × `itemQty`. Toggle with `PATCH /black-void/claim/order`.
 
 ---
 
