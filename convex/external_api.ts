@@ -2158,13 +2158,20 @@ export const getBlackVoidCharacterLog = query({
                     sessionName: `Session: ${worldName}`,
                     worldName,
                     completedAt: sess.date || sess._creationTime,
-                    claimedItems: characterClaimedItems.map((item) => ({
-                        id: item.id,
-                        name: item.name,
-                        valueGP: item.valueGP,
-                        isGood: item.isGood,
-                        link: item.link,
-                    })),
+                    claimedItems: characterClaimedItems.map((item) => {
+                        const claimedList = item.claimedByCharacters && item.claimedByCharacters.length > 0
+                            ? item.claimedByCharacters
+                            : (item.claimedBy ? [item.claimedBy] : [])
+                        return {
+                            id: item.id,
+                            name: item.name,
+                            valueGP: item.valueGP,
+                            isGood: item.isGood,
+                            link: item.link,
+                            // A character can claim several copies of one loot entry
+                            quantity: Math.max(1, claimedList.filter((id) => id === charId).length),
+                        }
+                    }),
                     sharePerPlayer: Math.round(sharePerPlayer * 100) / 100,
                     userClaimedValue: Math.round(userClaimedValue * 100) / 100,
                     currentNetMoneyGP,
