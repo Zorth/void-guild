@@ -361,7 +361,7 @@ export const createItemListing = mutation({
         nethysUrl: v.optional(v.string()),
         startingBid: v.optional(v.number()),
         buyoutPrice: v.optional(v.number()),
-        durationDays: v.number(), // 1 to 30
+        durationDays: v.optional(v.number()), // 1 to 30; optional for buyout-only listings (no expiry if omitted)
     },
     handler: async (ctx, args) => {
         const user = await ctx.auth.getUserIdentity()
@@ -378,7 +378,6 @@ export const createItemListing = mutation({
             throw new Error('Item name is required.')
         }
 
-        const durationDays = Math.max(1, Math.min(30, Math.floor(args.durationDays)))
         const startingBid = args.startingBid !== undefined && args.startingBid > 0 ? args.startingBid : undefined
         const buyoutPrice = args.buyoutPrice !== undefined && args.buyoutPrice > 0 ? args.buyoutPrice : undefined
 
@@ -390,8 +389,12 @@ export const createItemListing = mutation({
             throw new Error('Buyout price cannot be less than starting bid.')
         }
 
-        const now = Date.now()
-        const expiresAt = now + durationDays * 86400000
+        // Buyout-only listings may omit a duration (stay listed until bought or cancelled); listings that accept bids must set one.
+        if (startingBid !== undefined && args.durationDays === undefined) {
+            throw new Error('Auction duration is required for listings that accept bids.')
+        }
+        const durationDays = args.durationDays !== undefined ? Math.max(1, Math.min(30, Math.floor(args.durationDays))) : undefined
+        const expiresAt = durationDays !== undefined ? Date.now() + durationDays * 86400000 : undefined
 
         const listingId = await ctx.db.insert('blackVoidListings', {
             characterId: args.characterId,

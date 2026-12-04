@@ -40,6 +40,7 @@ export default function ItemListingDialog({
   const [startingBid, setStartingBid] = useState<string>('')
   const [buyoutPrice, setBuyoutPrice] = useState<string>('')
   const [durationDays, setDurationDays] = useState<number>(7)
+  const [noExpiration, setNoExpiration] = useState<boolean>(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isInventoryOpen, setIsInventoryOpen] = useState(false)
   const [isLookingUp, setIsLookingUp] = useState(false)
@@ -140,6 +141,9 @@ export default function ItemListingDialog({
     setLastSubmittedName(null)
   }
 
+  const isBuyoutOnly = !(parseFloat(startingBid) > 0)
+  const hasNoExpiration = isBuyoutOnly && noExpiration
+
   const handleSubmit = async (e: React.FormEvent, listAnother = false) => {
     e.preventDefault()
     const targetCharId = selectedCharId || characterId
@@ -170,7 +174,7 @@ export default function ItemListingDialog({
         nethysUrl: nethysUrl || undefined,
         startingBid: startGp,
         buyoutPrice: buyoutGp,
-        durationDays,
+        durationDays: hasNoExpiration ? undefined : durationDays,
       })
 
       if (listAnother) {
@@ -369,11 +373,24 @@ export default function ItemListingDialog({
             * Must specify at least a Starting Bid or a Buyout Price.
           </p>
 
+          {isBuyoutOnly && (
+            <label className="flex items-center gap-2 text-xs text-purple-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={noExpiration}
+                onChange={(e) => setNoExpiration(e.target.checked)}
+                className="accent-purple-500"
+              />
+              <span>No expiration (stays listed until bought or cancelled)</span>
+            </label>
+          )}
+
+          {!hasNoExpiration && (
           <div className="space-y-1.5">
             <div className="flex justify-between items-center">
               <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-purple-400" />
-                Auction Duration <span className="text-destructive">*</span>
+                {isBuyoutOnly ? 'Listing Duration' : 'Auction Duration'} {!isBuyoutOnly && <span className="text-destructive">*</span>}
               </label>
               <span className="text-xs font-semibold text-purple-300">
                 {durationDays} {durationDays === 1 ? 'day' : 'days'}
@@ -392,6 +409,7 @@ export default function ItemListingDialog({
               <span>30 Days (Max)</span>
             </div>
           </div>
+          )}
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
