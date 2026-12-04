@@ -1480,7 +1480,8 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
                           <p className="text-xs text-muted-foreground font-medium">Claimed Items:</p>
                           <div className="flex flex-wrap gap-1.5">
                             {sess.claimedItems.map((item: any, idx: number) => {
-                              const val = item.isGood ? item.valueGP : item.valueGP / 2
+                              const qty = item.quantity ?? 1
+                              const val = (item.isGood ? item.valueGP : item.valueGP / 2) * qty
                               return (
                                 <span
                                   key={item.id || idx}
@@ -1499,6 +1500,7 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
                                   ) : (
                                     <span>{item.name}</span>
                                   )}
+                                  {qty > 1 && <span className="font-mono text-[10px]">×{qty}</span>}
                                   <span className="text-amber-300 font-mono text-[10px]">({val} GP)</span>
                                 </span>
                               )

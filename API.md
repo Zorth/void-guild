@@ -305,6 +305,7 @@ The endpoint `POST /character/:characterId/sheet` (and `PATCH`) supports flexibl
 Top-level fields: `characterId`, `characterName`, `currentMoney`, `isGuildmaster`, `unclaimedCount`, `createdItems`, `wonItems`, `servicesOffered`, `sponsoredQuestReimbursements`, `completedQuestsToPay`, `guildmasterAreaGains`, `sessionRewards`, `voidObjectiveRewards`, `betsWon`, `betsLost`, `serviceOrders`.
 
 * `voidObjectiveRewards` only lists objectives whose month has ended (or that were already claimed); claiming an ongoing objective is rejected.
+* `sessionRewards[].claimedItems[]` has `{ id, name, valueGP, isGood, link, quantity }`; `quantity` is how many copies of that loot entry the character claimed (`userClaimedValue` already accounts for it).
 * `serviceOrders` lists **delivered** standing service orders for the character:
 ```json
 {
