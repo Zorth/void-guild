@@ -23,4 +23,14 @@ crons.interval(
   internal.blackVoidDiscord.checkClosingSoonListings
 );
 
+/**
+ * Finalize Black Void item listings that have passed their expiry so winners
+ * and sellers see them as completed.
+ */
+crons.interval(
+  "close expired black void listings",
+  { minutes: 5 },
+  internal.blackVoid.closeExpiredListings
+);
+
 export default crons;

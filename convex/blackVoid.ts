@@ -1,4 +1,4 @@
-import { query, mutation, action, QueryCtx } from './_generated/server'
+import { query, mutation, action, internalMutation, QueryCtx } from './_generated/server'
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import { Doc, Id } from './_generated/dataModel'
@@ -1238,6 +1238,28 @@ export const markAllCharacterTransactionsClaimed = mutation({
         }
 
         return { success: true, count, totalDeltaGp }
+    },
+})
+
+/**
+ * Closes active item listings whose expiry has passed. A listing with a top bidder
+ * keeps its winner fields and becomes a completed sale; one without bids simply completes.
+ */
+export const closeExpiredListings = internalMutation({
+    args: {},
+    handler: async (ctx) => {
+        const now = Date.now()
+        const expired = await ctx.db
+            .query('blackVoidListings')
+            .withIndex('by_status_expiresAt', (q) => q.eq('status', 'active').lt('expiresAt', now))
+            .take(100)
+
+        for (const listing of expired) {
+            if (listing.type !== 'item') continue
+            await ctx.db.patch(listing._id, { status: 'completed' })
+        }
+
+        return { closed: expired.length }
     },
 })
 

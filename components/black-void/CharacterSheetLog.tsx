@@ -8,6 +8,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import {
   Coins,
   CheckCircle2,
   PackageCheck,
@@ -32,6 +40,7 @@ import {
   Wallet,
   Download,
   Target,
+  ChevronDown,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -79,6 +88,9 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
   const [editingService, setEditingService] = useState<any | null>(null)
   const [isMarkingAll, setIsMarkingAll] = useState(false)
   const [isImportModalOpen, setIsImportModalOpen] = useState(false)
+  const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false)
+  const [isLogOpen, setIsLogOpen] = useState(false)
+  const [renderedAt] = useState(() => Date.now())
 
   // Manual currency states
   const [ppVal, setPpVal] = useState<string>('0')
@@ -412,13 +424,43 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
     }
   }
 
-  const handleAddGold = (amount: number) => {
-    const current = parseInt(gpVal, 10) || 0
-    setGpVal(String(Math.max(0, current + amount)))
-  }
-
   return (
     <div className="space-y-6 max-w-full overflow-hidden">
+      {/* Purse summary & actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-amber-500/30 bg-amber-950/10">
+        <div className="flex items-center gap-2 min-w-0">
+          <Wallet className="h-5 w-5 text-amber-400 shrink-0" />
+          <div className="min-w-0">
+            <p className="text-[11px] text-muted-foreground leading-tight">Tracked purse</p>
+            <p className="text-sm font-bold font-mono text-amber-300 truncate">
+              {formatGpAmount(currentMoney?.totalInGold ?? calculatedManualGold)}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsCurrencyModalOpen(true)}
+            className="h-8 px-3 text-xs font-semibold border-amber-500/40 bg-amber-950/20 hover:bg-amber-500/20 text-amber-300 gap-1.5"
+          >
+            <Coins className="h-3.5 w-3.5" />
+            <span>Adjust Currency</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsImportModalOpen(true)}
+            className="h-8 px-3 text-xs font-semibold border-purple-500/40 bg-purple-950/20 hover:bg-purple-500/20 text-purple-300 hover:text-purple-200 gap-1.5"
+          >
+            <Download className="h-3.5 w-3.5 text-purple-400" />
+            <span>Manual Character Import</span>
+          </Button>
+        </div>
+      </div>
+
       {/* 0. SUMMARY & EASY LIST OF GOLD & ITEMS TO BE ADDED */}
       <Card className="border-purple-500/40 bg-gradient-to-b from-purple-950/25 to-card/90 shadow-md overflow-hidden">
         <CardHeader className="p-3.5 sm:p-5 border-b border-border/30">
@@ -977,6 +1019,31 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
         </CardContent>
       </Card>
 
+
+      {/* 7. Standing Service Orders */}
+      <ServiceOrdersCard characterId={characterId} orders={serviceOrders ?? []} inquiries={serviceInquiries ?? []} />
+
+      {/* Full log (past & completed transactions), collapsed by default */}
+      <div className="rounded-lg border border-border/40 bg-card/40 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setIsLogOpen((o) => !o)}
+          aria-expanded={isLogOpen}
+          className="w-full flex items-center justify-between gap-3 p-3.5 sm:p-4 text-left hover:bg-muted/20 transition-colors cursor-pointer"
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <Receipt className="h-4 w-4 sm:h-5 sm:w-5 text-purple-400 shrink-0" />
+            <span className="min-w-0">
+              <span className="block text-sm sm:text-base font-bold text-purple-200">Full Transaction Log</span>
+              <span className="block text-[11px] text-muted-foreground">
+                Past and completed transactions by category
+              </span>
+            </span>
+          </span>
+          <ChevronDown className={cn('h-4 w-4 text-muted-foreground shrink-0 transition-transform', isLogOpen && 'rotate-180')} />
+        </button>
+        {isLogOpen && (
+          <div className="space-y-6 p-3 sm:p-4 border-t border-border/30">
       {/* 1. Items Sold & Earnings */}
       <Card className="border-purple-500/30 bg-card/60 overflow-hidden">
         <CardHeader className="p-3.5 sm:p-5 border-b border-border/20">
@@ -1000,6 +1067,8 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
               {createdItems.map((item: any) => {
                 const isSold = item.status === 'completed' && item.winningAmount
                 const isClaimed = !!item.sellerClaimed
+                const isExpired = item.status === 'active' && !!item.expiresAt && renderedAt > item.expiresAt
+                const displayStatus = isExpired ? 'expired' : item.status
 
                 return (
                   <div
@@ -1019,12 +1088,12 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
                             "text-[10px] uppercase font-bold px-1.5 py-0.5 rounded",
                             isSold
                               ? "bg-emerald-500/20 text-emerald-300"
-                              : item.status === 'active'
+                              : displayStatus === 'active'
                               ? "bg-purple-500/20 text-purple-300"
                               : "bg-muted text-muted-foreground"
                           )}
                         >
-                          {isSold ? 'Sold' : item.status}
+                          {isSold ? 'Sold' : displayStatus}
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground break-words">
@@ -1728,9 +1797,6 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
         </Card>
       )}
 
-      {/* 7. Standing Service Orders */}
-      <ServiceOrdersCard characterId={characterId} orders={serviceOrders ?? []} inquiries={serviceInquiries ?? []} />
-
       {/* 7. Crafting Services Offered */}
       {servicesOffered.length > 0 && (
         <Card className="border-amber-500/30 bg-card/60 overflow-hidden">
@@ -1800,149 +1866,123 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
           </CardContent>
         </Card>
       )}
+          </div>
+        )}
+      </div>
 
-      {/* 8. MANUAL CURRENCY ADJUSTMENT FIELD AT THE BOTTOM */}
-      <Card className="border-amber-500/40 bg-gradient-to-b from-amber-950/20 via-card/80 to-background shadow-lg overflow-hidden">
-        <CardHeader className="p-3.5 sm:p-5 border-b border-border/30">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base sm:text-lg font-bold flex items-center gap-2 text-amber-300">
-                <Wallet className="h-5 w-5 text-amber-400 shrink-0" />
-                <span>Manual Currency Adjustment</span>
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                Directly adjust and save your character&apos;s coin purse (Platinum, Gold, Silver, Copper).
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsImportModalOpen(true)}
-                className="h-8 px-3 text-xs font-semibold border-purple-500/40 bg-purple-950/20 hover:bg-purple-500/20 text-purple-300 hover:text-purple-200 gap-1.5 shadow-sm"
-              >
-                <Download className="h-3.5 w-3.5 text-purple-400" />
-                <span>Manual Character Import</span>
-              </Button>
+      <Dialog open={isCurrencyModalOpen} onOpenChange={setIsCurrencyModalOpen}>
+        <DialogContent className="max-w-lg bg-card/95 border-amber-500/40 backdrop-blur-md shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-300">
+              <Wallet className="h-5 w-5 text-amber-400 shrink-0" />
+              Manual Currency Adjustment
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Directly adjust and save your character&apos;s coin purse (Platinum, Gold, Silver, Copper).
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              await handleSaveCurrency(e)
+              setIsCurrencyModalOpen(false)
+            }}
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {/* PP */}
+                  <div className="space-y-1.5 p-2.5 rounded-lg bg-purple-950/20 border border-purple-500/30">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-purple-300 flex items-center justify-between">
+                      <span>Platinum (PP)</span>
+                      <span className="text-[10px] text-purple-400/70 font-normal">10 GP</span>
+                    </label>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={ppVal}
+                        onChange={(e) => setPpVal(e.target.value)}
+                        className="bg-background font-mono text-sm pl-7 text-purple-200 border-purple-500/30 focus-visible:ring-purple-400"
+                      />
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-purple-400">
+                        PP
+                      </span>
+                    </div>
+                  </div>
+    
+                  {/* GP */}
+                  <div className="space-y-1.5 p-2.5 rounded-lg bg-amber-950/20 border border-amber-500/30">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-amber-300 flex items-center justify-between">
+                      <span>Gold (GP)</span>
+                      <span className="text-[10px] text-amber-400/70 font-normal">1 GP</span>
+                    </label>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={gpVal}
+                        onChange={(e) => setGpVal(e.target.value)}
+                        className="bg-background font-mono text-sm pl-7 text-amber-200 border-amber-500/30 focus-visible:ring-amber-400"
+                      />
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400">
+                        GP
+                      </span>
+                    </div>
+                  </div>
+    
+                  {/* SP */}
+                  <div className="space-y-1.5 p-2.5 rounded-lg bg-slate-900/40 border border-slate-500/30">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center justify-between">
+                      <span>Silver (SP)</span>
+                      <span className="text-[10px] text-slate-400/70 font-normal">0.1 GP</span>
+                    </label>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={spVal}
+                        onChange={(e) => setSpVal(e.target.value)}
+                        className="bg-background font-mono text-sm pl-7 text-slate-200 border-slate-500/30 focus-visible:ring-slate-400"
+                      />
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                        SP
+                      </span>
+                    </div>
+                  </div>
+    
+                  {/* CP */}
+                  <div className="space-y-1.5 p-2.5 rounded-lg bg-amber-950/30 border border-amber-700/30">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-amber-600 flex items-center justify-between">
+                      <span>Copper (CP)</span>
+                      <span className="text-[10px] text-amber-600/70 font-normal">0.01 GP</span>
+                    </label>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={cpVal}
+                        onChange={(e) => setCpVal(e.target.value)}
+                        className="bg-background font-mono text-sm pl-7 text-amber-500 border-amber-700/30 focus-visible:ring-amber-600"
+                      />
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-600">
+                        CP
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+            <DialogFooter className="items-center gap-2 sm:justify-between">
               <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono font-bold">
                 Total: {formatGpAmount(calculatedManualGold)}
               </div>
-            </div>
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-3.5 sm:p-5">
-          <form onSubmit={handleSaveCurrency} className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {/* PP */}
-              <div className="space-y-1.5 p-2.5 rounded-lg bg-purple-950/20 border border-purple-500/30">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-purple-300 flex items-center justify-between">
-                  <span>Platinum (PP)</span>
-                  <span className="text-[10px] text-purple-400/70 font-normal">10 GP</span>
-                </label>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={ppVal}
-                    onChange={(e) => setPpVal(e.target.value)}
-                    className="bg-background font-mono text-sm pl-7 text-purple-200 border-purple-500/30 focus-visible:ring-purple-400"
-                  />
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-purple-400">
-                    PP
-                  </span>
-                </div>
-              </div>
-
-              {/* GP */}
-              <div className="space-y-1.5 p-2.5 rounded-lg bg-amber-950/20 border border-amber-500/30">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-amber-300 flex items-center justify-between">
-                  <span>Gold (GP)</span>
-                  <span className="text-[10px] text-amber-400/70 font-normal">1 GP</span>
-                </label>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={gpVal}
-                    onChange={(e) => setGpVal(e.target.value)}
-                    className="bg-background font-mono text-sm pl-7 text-amber-200 border-amber-500/30 focus-visible:ring-amber-400"
-                  />
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400">
-                    GP
-                  </span>
-                </div>
-              </div>
-
-              {/* SP */}
-              <div className="space-y-1.5 p-2.5 rounded-lg bg-slate-900/40 border border-slate-500/30">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center justify-between">
-                  <span>Silver (SP)</span>
-                  <span className="text-[10px] text-slate-400/70 font-normal">0.1 GP</span>
-                </label>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={spVal}
-                    onChange={(e) => setSpVal(e.target.value)}
-                    className="bg-background font-mono text-sm pl-7 text-slate-200 border-slate-500/30 focus-visible:ring-slate-400"
-                  />
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                    SP
-                  </span>
-                </div>
-              </div>
-
-              {/* CP */}
-              <div className="space-y-1.5 p-2.5 rounded-lg bg-amber-950/30 border border-amber-700/30">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-amber-600 flex items-center justify-between">
-                  <span>Copper (CP)</span>
-                  <span className="text-[10px] text-amber-600/70 font-normal">0.01 GP</span>
-                </label>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={cpVal}
-                    onChange={(e) => setCpVal(e.target.value)}
-                    className="bg-background font-mono text-sm pl-7 text-amber-500 border-amber-700/30 focus-visible:ring-amber-600"
-                  />
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-600">
-                    CP
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Adjust Buttons */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/20">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-muted-foreground mr-1">Quick Add:</span>
-                {[10, 50, 100, 500].map((amount) => (
-                  <Button
-                    key={amount}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleAddGold(amount)}
-                    className="h-7 px-2 text-[10px] font-mono border-amber-500/30 text-amber-300 hover:bg-amber-500/20"
-                  >
-                    +{amount} GP
-                  </Button>
-                ))}
-              </div>
-
               <Button
                 type="submit"
                 size="sm"
                 disabled={isSavingCurrency}
-                className="w-full sm:w-auto bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs h-9 px-4 gap-1.5 shadow-md shadow-amber-900/30"
+                className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs h-9 px-4 gap-1.5"
               >
                 {isSavingCurrency ? (
                   <>
@@ -1956,10 +1996,11 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
                   </>
                 )}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
-        </CardContent>
-      </Card>
+        </DialogContent>
+      </Dialog>
+
 
       {editingService && (
         <ServiceListingDialog
