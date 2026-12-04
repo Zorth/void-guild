@@ -1550,7 +1550,7 @@ export const createBlackVoidItemListing = mutation({
         nethysUrl: v.optional(v.string()),
         startingBid: v.optional(v.number()),
         buyoutPrice: v.optional(v.number()),
-        durationDays: v.number(),
+        durationDays: v.optional(v.number()), // optional for buyout-only listings (no expiry if omitted)
     },
     handler: async (ctx, args) => {
         const user = await requireUser(ctx, args.apiKey)
@@ -1562,9 +1562,12 @@ export const createBlackVoidItemListing = mutation({
             throw new Error('You do not own this character')
         }
 
-        const durationDays = Math.max(1, Math.min(30, Math.floor(args.durationDays)))
-        const now = Date.now()
-        const expiresAt = now + durationDays * 86400000
+        // Buyout-only listings may omit a duration (stay listed until bought or cancelled); listings that accept bids must set one.
+        if (args.startingBid && args.startingBid > 0 && args.durationDays === undefined) {
+            throw new Error('Auction duration is required for listings that accept bids.')
+        }
+        const durationDays = args.durationDays !== undefined ? Math.max(1, Math.min(30, Math.floor(args.durationDays))) : undefined
+        const expiresAt = durationDays !== undefined ? Date.now() + durationDays * 86400000 : undefined
 
         const listingId = await ctx.db.insert('blackVoidListings', {
             characterId: cId,

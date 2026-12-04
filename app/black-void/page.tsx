@@ -642,7 +642,7 @@ function BlackVoidContent() {
                           const currentBid = item.winningAmount || item.startingBid || 0
                           const daysLeft = item.expiresAt
                             ? Math.max(0, Math.ceil((item.expiresAt - Date.now()) / 86400000))
-                            : 0
+                            : null
                           const isOwnItem = Boolean(
                             (userId && item.sellerUserId === userId) ||
                             userCharacters?.some((c: any) => c._id === item.characterId)
@@ -697,7 +697,7 @@ function BlackVoidContent() {
                               <td className="px-4 py-3 align-middle text-muted-foreground whitespace-nowrap">
                                 <div className="flex items-center gap-1">
                                   <Clock className="h-3 w-3 text-purple-400 shrink-0" />
-                                  <span>{daysLeft} {daysLeft === 1 ? 'day' : 'days'}</span>
+                                  <span>{daysLeft === null ? 'No limit' : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`}</span>
                                 </div>
                               </td>
 
