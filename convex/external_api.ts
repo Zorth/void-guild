@@ -2253,6 +2253,39 @@ export const getBlackVoidCharacterLog = query({
             b.monthKey.localeCompare(a.monthKey)
         )
 
+        // Delivered standing service orders (as provider or buyer) that affect the character's purse/inventory
+        const [ordersAsProvider, ordersAsBuyer] = await Promise.all([
+            ctx.db
+                .query('blackVoidOrders')
+                .withIndex('by_providerCharacterId', (q) => q.eq('providerCharacterId', charId))
+                .collect(),
+            ctx.db
+                .query('blackVoidOrders')
+                .withIndex('by_buyerCharacterId', (q) => q.eq('buyerCharacterId', charId))
+                .collect(),
+        ])
+        const serviceOrders = await Promise.all(
+            [...ordersAsProvider, ...ordersAsBuyer]
+                .filter((o) => o.status === 'delivered')
+                .map(async (o) => {
+                    const isProvider = o.providerCharacterId === charId
+                    const counterpart = await ctx.db.get(isProvider ? o.buyerCharacterId : o.providerCharacterId)
+                    return {
+                        _id: o._id,
+                        role: isProvider ? ('provider' as const) : ('buyer' as const),
+                        serviceName: o.serviceName,
+                        description: o.description,
+                        counterpartName: counterpart?.name || 'Unknown Character',
+                        priceGp: o.priceGp,
+                        itemName: o.itemName,
+                        itemQty: o.itemName ? o.itemQty ?? 1 : undefined,
+                        deliveredAt: o.deliveredAt ?? o.updatedAt,
+                        isClaimed: !!(isProvider ? o.providerClaimed : o.buyerClaimed),
+                    }
+                })
+        )
+        serviceOrders.sort((a, b) => b.deliveredAt - a.deliveredAt)
+
         const characterDetails = await ctx.db
             .query('characterDetails')
             .withIndex('by_characterId', (q) => q.eq('characterId', charId))
@@ -2286,6 +2319,9 @@ export const getBlackVoidCharacterLog = query({
         const unclaimedBetsWon = betsWon.filter((b) => !b.winnerClaimed).length
         const unclaimedBetsLost = betsLost.filter((b) => !b.loserClaimed).length
         const unclaimedSessions = sessionRewards.filter((s) => Math.abs(s.pendingMoneyAdjustmentGP) > 0.001).length
+        const unclaimedOrders = serviceOrders.filter(
+            (o) => !o.isClaimed && (o.role === 'buyer' || o.priceGp > 0)
+        ).length
 
         const unclaimedCount =
             unclaimedItems +
@@ -2297,7 +2333,8 @@ export const getBlackVoidCharacterLog = query({
             unclaimedVoidObjectives +
             unclaimedBetsWon +
             unclaimedBetsLost +
-            unclaimedSessions
+            unclaimedSessions +
+            unclaimedOrders
 
         return {
             characterId: charId,
@@ -2315,7 +2352,43 @@ export const getBlackVoidCharacterLog = query({
             voidObjectiveRewards,
             betsWon,
             betsLost,
+            serviceOrders,
         }
+    },
+})
+
+export const toggleBlackVoidOrderClaimed = mutation({
+    args: {
+        apiKey: v.string(),
+        orderId: v.string(),
+        characterId: v.string(),
+    },
+    handler: async (ctx, args) => {
+        const user = await requireUser(ctx, args.apiKey)
+        const oId = ctx.db.normalizeId('blackVoidOrders', args.orderId)
+        if (!oId) throw new Error('Invalid order ID')
+        const charId = ctx.db.normalizeId('characters', args.characterId)
+        if (!charId) throw new Error('Invalid character ID')
+
+        const char = await ctx.db.get(charId)
+        if (!char || (char.userId !== user.userId && !user.isAdmin)) {
+            throw new Error('Unauthorized: You do not own this character')
+        }
+
+        const order = await ctx.db.get(oId)
+        if (!order) throw new Error('Order not found')
+        const isProvider = order.providerCharacterId === charId
+        if (!isProvider && order.buyerCharacterId !== charId) {
+            throw new Error('This character is not a party to the order')
+        }
+        if (order.status !== 'delivered') throw new Error('This order has not been delivered yet')
+
+        const newClaimed = !(isProvider ? order.providerClaimed : order.buyerClaimed)
+        await ctx.db.patch(oId, {
+            ...(isProvider ? { providerClaimed: newClaimed } : { buyerClaimed: newClaimed }),
+            updatedAt: Date.now(),
+        })
+        return { success: true, claimed: newClaimed }
     },
 })
 
@@ -2658,6 +2731,28 @@ export const markAllBlackVoidLogClaimed = mutation({
                 if (q.isSponsored && !q.reimbursementClaimed) patch.reimbursementClaimed = true
                 if (!q.paymentClaimed) patch.paymentClaimed = true
                 if (Object.keys(patch).length > 0) await ctx.db.patch(q._id, patch)
+            }
+        }
+
+        // Mark delivered service orders
+        const [markProviderOrders, markBuyerOrders] = await Promise.all([
+            ctx.db
+                .query('blackVoidOrders')
+                .withIndex('by_providerCharacterId', (q) => q.eq('providerCharacterId', charId))
+                .collect(),
+            ctx.db
+                .query('blackVoidOrders')
+                .withIndex('by_buyerCharacterId', (q) => q.eq('buyerCharacterId', charId))
+                .collect(),
+        ])
+        for (const order of markProviderOrders) {
+            if (order.status === 'delivered' && !order.providerClaimed) {
+                await ctx.db.patch(order._id, { providerClaimed: true, updatedAt: Date.now() })
+            }
+        }
+        for (const order of markBuyerOrders) {
+            if (order.status === 'delivered' && !order.buyerClaimed) {
+                await ctx.db.patch(order._id, { buyerClaimed: true, updatedAt: Date.now() })
             }
         }
 
