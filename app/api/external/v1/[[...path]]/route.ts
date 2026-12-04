@@ -97,6 +97,7 @@ function getApiDocsResponse() {
             { method: "PATCH", path: "/black-void/claim/session", description: "Toggle claim state for session net gold loot cut" },
             { method: "PATCH", path: "/black-void/claim/quest", description: "Toggle claim state for quest reimbursement or payment" },
             { method: "PATCH", path: "/black-void/claim/guildmaster", description: "Toggle claim state for Guildmaster regional loot compensation" },
+            { method: "PATCH", path: "/black-void/claim/order", description: "Toggle claim state for a delivered standing service order (as provider or buyer)" },
             { method: "PATCH", path: "/black-void/claim/objective", description: "Toggle claim state for monthly Void Objective community reward" },
             { method: "PATCH", path: "/black-void/claim/bet/winner", description: "Toggle claim state for a won bet" },
             { method: "PATCH", path: "/black-void/claim/bet/loser", description: "Toggle claim state for a lost bet" },
@@ -335,6 +336,9 @@ export async function PATCH(
                 }
                 if (subresource === 'guildmaster') {
                     return handleResponse(convex.mutation(api.external_api.toggleBlackVoidGuildmasterClaimed, { apiKey, sessionId: body.sessionId }));
+                }
+                if (subresource === 'order') {
+                    return handleResponse(convex.mutation(api.external_api.toggleBlackVoidOrderClaimed, { apiKey, orderId: body.orderId, characterId: body.characterId }));
                 }
                 if (subresource === 'objective') {
                     return handleResponse(convex.mutation(api.external_api.toggleBlackVoidObjectiveClaimed, { apiKey, contributionId: body.contributionId, characterId: body.characterId }));
