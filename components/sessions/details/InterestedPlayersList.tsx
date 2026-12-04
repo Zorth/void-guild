@@ -24,7 +24,7 @@ export default function InterestedPlayersList({ interestedPlayers, userMetadata 
                 <div className="font-bold">{userMetadata?.[player.userId]?.name || player.username}</div>
               </li>
             </TooltipTrigger>
-            <TooltipContent side="right" className="p-0 border border-border bg-card text-card-foreground shadow-xl z-50">
+            <TooltipContent side="top" align="center" sideOffset={6} collisionPadding={16} className="p-0 border border-border bg-card text-card-foreground shadow-xl z-50">
               <UserCharacterPreview userId={player.userId} />
             </TooltipContent>
           </Tooltip>

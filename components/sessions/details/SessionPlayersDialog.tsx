@@ -23,79 +23,104 @@ interface PlayerRow {
   name: string
 }
 
-function PlayersTable({
-  title,
-  players,
+function PlayersGrid({
+  signedUpPlayers,
+  interestedOnly,
   charactersByUser,
   attendingIds,
   loading,
 }: {
-  title: string
-  players: PlayerRow[]
+  signedUpPlayers: PlayerRow[]
+  interestedOnly: PlayerRow[]
   charactersByUser: Map<string, Doc<'characters'>[]>
   attendingIds: Set<Id<'characters'>>
   loading: boolean
 }) {
-  if (players.length === 0) return null
+  const players = [...signedUpPlayers, ...interestedOnly]
+  const firstInterestedIdx = signedUpPlayers.length
+
+  const levels = useMemo(() => {
+    const set = new Set<number>()
+    charactersByUser.forEach((chars) => chars.forEach((c) => set.add(c.lvl)))
+    return Array.from(set).sort((a, b) => b - a)
+  }, [charactersByUser])
+
+  const groupBorder = (idx: number) => (idx === firstInterestedIdx && idx > 0 ? 'border-l-2 border-l-border' : 'border-l')
 
   return (
-    <section className="space-y-2">
-      <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        {title} ({players.length})
-      </h3>
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 font-medium">Player</th>
-              <th className="px-3 py-2 font-medium">Character</th>
-              <th className="px-3 py-2 font-medium">Class</th>
-              <th className="px-3 py-2 font-medium text-right">Level</th>
+    <div className="overflow-x-auto rounded-lg border">
+      <table className="w-full text-sm border-collapse">
+        <thead className="bg-muted/30 text-xs">
+          <tr>
+            <th rowSpan={2} className="px-3 py-2 text-left font-medium text-muted-foreground align-bottom">
+              Level <span className="font-normal">(players)</span>
+            </th>
+            {signedUpPlayers.length > 0 && (
+              <th colSpan={signedUpPlayers.length} className="border-l px-3 py-1.5 text-center font-semibold uppercase tracking-wide text-muted-foreground">
+                Signed up ({signedUpPlayers.length})
+              </th>
+            )}
+            {interestedOnly.length > 0 && (
+              <th colSpan={interestedOnly.length} className={`px-3 py-1.5 text-center font-semibold uppercase tracking-wide text-muted-foreground ${signedUpPlayers.length > 0 ? 'border-l-2 border-l-border' : 'border-l'}`}>
+                Interested ({interestedOnly.length})
+              </th>
+            )}
+          </tr>
+          <tr className="border-t">
+            {players.map((player, idx) => (
+              <th key={player.userId} className={`px-3 py-2 text-left font-bold ${groupBorder(idx)}`}>
+                {player.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {levels.length === 0 && (
+            <tr className="border-t">
+              <td colSpan={players.length + 1} className="px-3 py-3 italic text-muted-foreground">
+                {loading ? <Skeleton className="h-4 w-40" /> : 'No eligible characters.'}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {players.map((player) => {
-              const chars = charactersByUser.get(player.userId) ?? []
-              if (chars.length === 0) {
-                return (
-                  <tr key={player.userId} className="border-t">
-                    <td className="px-3 py-2 font-bold align-top">{player.name}</td>
-                    <td colSpan={3} className="px-3 py-2 italic text-muted-foreground">
-                      {loading ? <Skeleton className="h-4 w-32" /> : 'No eligible characters.'}
-                    </td>
-                  </tr>
-                )
-              }
-              return chars.map((char, idx) => (
-                <tr key={char._id} className={idx === 0 ? 'border-t' : ''}>
-                  <td className="px-3 py-2 font-bold align-top">{idx === 0 ? player.name : ''}</td>
-                  <td className="px-3 py-2">
-                    <span className="inline-flex items-center gap-2">
-                      <CharacterRankIcon rank={char.rank} className="w-4 h-4" />
-                      <span className="font-medium">{char.name}</span>
-                      {attendingIds.has(char._id) && (
-                        <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                          Signed up
-                        </span>
-                      )}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground">{char.class || '—'}</td>
-                  <td className="px-3 py-2 text-right">
+          )}
+          {levels.map((lvl) => {
+            const playerCount = players.filter((p) => charactersByUser.get(p.userId)?.some((c) => c.lvl === lvl)).length
+            return (
+              <tr key={lvl} className="border-t">
+                <td className="px-3 py-2 align-top whitespace-nowrap">
+                  <span className="inline-flex items-center gap-2">
                     <span
-                      className="inline-flex justify-center w-14 rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap"
-                      style={getLevelBadgeStyle(char.lvl)}
+                      className="inline-flex justify-center w-14 rounded-full px-2 py-0.5 text-xs font-bold"
+                      style={getLevelBadgeStyle(lvl)}
                     >
-                      Lvl {char.lvl}
+                      Lvl {lvl}
                     </span>
-                  </td>
-                </tr>
-              ))
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
+                    <span className="text-xs font-semibold text-muted-foreground">{playerCount}</span>
+                  </span>
+                </td>
+                {players.map((player, idx) => {
+                  const chars = (charactersByUser.get(player.userId) ?? []).filter((c) => c.lvl === lvl)
+                  return (
+                    <td key={player.userId} className={`px-3 py-2 align-top ${groupBorder(idx)}`}>
+                      <ul className="space-y-1">
+                        {chars.map((char) => (
+                          <li key={char._id} className="leading-tight">
+                            <span className="inline-flex items-center gap-1.5">
+                              <CharacterRankIcon rank={char.rank} className="w-3.5 h-3.5" />
+                              <span className={attendingIds.has(char._id) ? 'font-semibold text-primary' : 'font-medium'}>{char.name}</span>
+                            </span>
+                            <div className="text-xs text-muted-foreground">{char.class || '—'}</div>
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                  )
+                })}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -139,7 +164,7 @@ export default function SessionPlayersDialog({ attendingCharacters, interestedPl
           <Users className="h-4 w-4" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-5xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Players &amp; Characters</DialogTitle>
           <DialogDescription>
@@ -149,9 +174,11 @@ export default function SessionPlayersDialog({ attendingCharacters, interestedPl
         {total === 0 ? (
           <p className="text-muted-foreground italic">No players yet.</p>
         ) : (
-          <div className="space-y-6">
-            <PlayersTable title="Signed up" players={signedUpPlayers} charactersByUser={charactersByUser} attendingIds={attendingIds} loading={characters === undefined} />
-            <PlayersTable title="Interested" players={interestedOnly} charactersByUser={charactersByUser} attendingIds={attendingIds} loading={characters === undefined} />
+          <div className="space-y-2">
+            <PlayersGrid signedUpPlayers={signedUpPlayers} interestedOnly={interestedOnly} charactersByUser={charactersByUser} attendingIds={attendingIds} loading={characters === undefined} />
+            <p className="text-xs text-muted-foreground">
+              The number next to each level is how many players have a character at that level. <span className="font-semibold text-primary">Highlighted</span> characters are already signed up.
+            </p>
           </div>
         )}
       </DialogContent>
