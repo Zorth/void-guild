@@ -1206,39 +1206,63 @@ export const postQuestVote = action({
     const messageData: any = await postRes.json();
     const messageId: string = messageData.id;
 
-    // 2. Add reactions
+    // 2. Add reactions. Discord rate-limits this endpoint tightly, so each call
+    // must honour 429 retry_after instead of silently dropping the reaction.
+    const addReaction = async (encEmoji: string) => {
+      const url = `${DISCORD_API_BASE}/channels/${args.channelId}/messages/${messageId}/reactions/${encEmoji}/@me`;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { Authorization: `Bot ${botToken}` },
+        });
+        if (res.ok) return;
+        if (res.status === 429) {
+          const data: any = await res.json().catch(() => null);
+          const waitMs = Math.ceil(Number(data?.retry_after ?? 1) * 1000) + 100;
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+          continue;
+        }
+        throw new Error(`Failed to add reaction ${encEmoji} (${res.status}): ${await res.text()}`);
+      }
+      throw new Error(`Failed to add reaction ${encEmoji}: rate limited after retries`);
+    };
+
+    const expectedEmojis: string[] = isMultipleChoice
+      ? VOTE_NUMBER_URL_ENCODED.slice(0, details.options.length)
+      : ["%F0%9F%91%8D", "%F0%9F%91%8E"];
+
+    // Each reaction is attempted independently (paced to stay under the rate limit) so one
+    // failure never stops the remaining ones from being added.
+    for (const encEmoji of expectedEmojis) {
+      try {
+        await addReaction(encEmoji);
+      } catch (reactErr) {
+        console.warn("Could not add initial reaction to vote message:", reactErr);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+
+    // Verify against the actual message and re-add anything that is still missing.
     try {
-      if (isMultipleChoice) {
-        for (let i = 0; i < details.options.length; i++) {
-          const encEmoji = VOTE_NUMBER_URL_ENCODED[i];
-          if (encEmoji) {
-            await fetch(
-              `${DISCORD_API_BASE}/channels/${args.channelId}/messages/${messageId}/reactions/${encEmoji}/@me`,
-              {
-                method: "PUT",
-                headers: { Authorization: `Bot ${botToken}` },
-              }
-            );
+      const msgRes = await fetch(`${DISCORD_API_BASE}/channels/${args.channelId}/messages/${messageId}`, {
+        headers: { Authorization: `Bot ${botToken}` },
+      });
+      if (msgRes.ok) {
+        const msg: any = await msgRes.json();
+        const present = new Set<string>(
+          (msg.reactions ?? []).map((r: any) => encodeURIComponent(r.emoji?.name ?? ""))
+        );
+        for (const encEmoji of expectedEmojis) {
+          if (!present.has(encEmoji)) {
+            await addReaction(encEmoji);
+            await new Promise((resolve) => setTimeout(resolve, 300));
           }
         }
       } else {
-        await fetch(
-          `${DISCORD_API_BASE}/channels/${args.channelId}/messages/${messageId}/reactions/%F0%9F%91%8D/@me`,
-          {
-            method: "PUT",
-            headers: { Authorization: `Bot ${botToken}` },
-          }
-        );
-        await fetch(
-          `${DISCORD_API_BASE}/channels/${args.channelId}/messages/${messageId}/reactions/%F0%9F%91%8E/@me`,
-          {
-            method: "PUT",
-            headers: { Authorization: `Bot ${botToken}` },
-          }
-        );
+        console.warn(`Could not verify vote reactions (${msgRes.status}): ${await msgRes.text()}`);
       }
-    } catch (reactErr) {
-      console.warn("Could not add initial reactions to vote message:", reactErr);
+    } catch (verifyErr) {
+      console.warn("Could not verify/repair vote reactions:", verifyErr);
     }
 
     // 3. Pin the message in the channel/thread

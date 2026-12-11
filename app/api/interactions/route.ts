@@ -96,16 +96,16 @@ export async function POST(req: Request) {
 
         const choices: any[] = results.map(r => ({ name: r.name, value: r.value }));
 
-        // If the user typed custom text that doesn't match an existing quest ID, offer a free-form custom option
+        // If the user typed custom text, offer a free-form custom option. It goes last so that
+        // pressing Enter on the first choice picks a matching quest rather than a custom plotline.
         if (queryVal && queryVal.trim().length > 0) {
           const trimmed = queryVal.trim();
-          const alreadyMatchedExact = choices.some(c => c.name.toLowerCase() === trimmed.toLowerCase());
-          if (!alreadyMatchedExact) {
-            choices.unshift({
-              name: `📝 Custom: "${trimmed.substring(0, 85)}"`,
-              value: trimmed.substring(0, 100),
-            });
-          }
+          const customChoice = {
+            name: `📝 Custom: "${trimmed.substring(0, 85)}"`,
+            value: trimmed.substring(0, 100),
+          };
+          if (choices.length >= 25) choices.pop();
+          choices.push(customChoice);
         }
 
         return new Response(JSON.stringify({

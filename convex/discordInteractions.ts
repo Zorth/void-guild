@@ -1,6 +1,6 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { Id } from "./_generated/dataModel";
+import { Doc, Id } from "./_generated/dataModel";
 
 /**
  * Fetches a character's full profile including session stats for Discord.
@@ -701,6 +701,16 @@ export const getMultiQuestVoteDetails = query({
       if (w) defaultWorldName = w.name;
     }
 
+    // Quests selectable by name when the user typed a quest name instead of picking from autocomplete
+    const nameCandidates = new Map<string, Doc<"quests">>();
+    const scopedQuests = session?.world
+      ? await ctx.db.query("quests").withIndex("by_worldId", (q) => q.eq("worldId", session.world)).take(500)
+      : [];
+    const worldlessQuests = await ctx.db.query("quests").withIndex("by_worldId", (q) => q.eq("worldId", undefined)).take(500);
+    for (const q of [...scopedQuests, ...worldlessQuests]) {
+      if (!q.isCompleted && !q.isHidden && !q.isSuggested) nameCandidates.set(q.name.toLowerCase(), q);
+    }
+
     const resolvedOptions = await Promise.all(
       args.options.map(async (rawOpt) => {
         const trimmed = rawOpt.trim();
@@ -720,6 +730,20 @@ export const getMultiQuestVoteDetails = query({
               worldName,
             };
           }
+        }
+
+        const byName = nameCandidates.get(trimmed.toLowerCase());
+        if (byName) {
+          let worldName = defaultWorldName;
+          if (byName.worldId) {
+            const qw = await ctx.db.get(byName.worldId);
+            if (qw) worldName = qw.name;
+          }
+          return {
+            type: "quest" as const,
+            quest: byName,
+            worldName,
+          };
         }
 
         // Free-form / custom plotline option
