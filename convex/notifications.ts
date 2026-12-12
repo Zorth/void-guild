@@ -1,4 +1,4 @@
-import { query, mutation, QueryCtx } from './_generated/server'
+import { query, mutation, internalMutation, QueryCtx } from './_generated/server'
 import { v } from 'convex/values'
 import { isAdmin } from './roles'
 import { Doc, Id } from './_generated/dataModel'
@@ -95,79 +95,48 @@ export const updateNotificationPreferences = mutation({
   },
 })
 
+const FEED_CACHE_KEY = 'notificationFeed'
+
 /**
- * Reactive query for real-time notification listener on client.
- * Returns latest active sessions, active market listings, pending bets, and expiring bets.
+ * Rebuilds the user-independent part of the notification feed (latest unlocked sessions, active listings,
+ * open and running bets). Run by cron so subscribers do not re-read large session documents on every edit.
  */
-export const getNotificationFeed = query({
+export const refreshNotificationFeedCache = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const identity = await ctx.auth.getUserIdentity()
-    if (!identity) {
-      return {
-        sessions: [],
-        listings: [],
-        pendingBets: [],
-        expiringBets: [],
-      }
-    }
-
-    // 1. Get user characters to know which characters belong to this player
-    const userChars = await ctx.db
-      .query('characters')
-      .withIndex('by_userId', (q) => q.eq('userId', identity.subject))
-      .collect()
-
-    const userCharIds = new Set(userChars.map((c) => c._id.toString()))
-    const userCharMap = new Map(userChars.map((c) => [c._id.toString(), c]))
-    const isAdminUser = await isAdmin(ctx)
-
-    // 2. Latest active sessions (unlocked)
     const rawSessions = await ctx.db
       .query('sessions')
       .withIndex('by_locked', (q) => q.eq('locked', false))
       .order('desc')
       .take(10)
 
-    const visibleSessions = rawSessions.filter((s) => {
-      if (!s.isPrivate) return true
-      if (isAdminUser) return true
-      if (s.owner === identity.subject) return true
-      return s.characters.some((cid) => userCharIds.has(cid.toString()))
-    })
-
-    const decoratedSessions = await Promise.all(
-      visibleSessions.map(async (s) => {
+    const sessions = await Promise.all(
+      rawSessions.map(async (s) => {
         const world = await ctx.db.get(s.world)
-        let questName: string | null = null
-        if (s.questId) {
-          const quest = await ctx.db.get(s.questId)
-          questName = quest?.name || null
-        }
+        const quest = s.questId ? await ctx.db.get(s.questId) : null
         return {
           _id: s._id,
           worldName: world?.name || 'Unknown World',
           date: s.date,
           system: s.system,
           isIntro: s.isIntro ?? false,
-          questName,
+          questName: quest?.name || null,
           owner: s.owner,
+          isPrivate: s.isPrivate ?? false,
+          characterIds: s.characters,
           _creationTime: s._creationTime,
         }
       })
     )
 
-    // 3. Latest active listings in the Black Void Auction House
     const rawListings = await ctx.db
       .query('blackVoidListings')
       .withIndex('by_status', (q) => q.eq('status', 'active'))
       .order('desc')
       .take(10)
-
-    const decoratedListings = await Promise.all(
+    const listings = await Promise.all(
       rawListings.map(async (l) => {
         const seller = await ctx.db.get(l.characterId)
-        const isOwnListing = userCharIds.has(l.characterId.toString())
         return {
           _id: l._id,
           name: l.name,
@@ -176,97 +145,200 @@ export const getNotificationFeed = query({
           buyoutPrice: l.buyoutPrice,
           sellerName: seller?.name || 'Unknown',
           characterId: l.characterId,
-          isOwnListing,
           _creationTime: l._creationTime,
         }
       })
     )
 
-    // 4. Pending bets (open challenges from others or direct invitations targeting this user's characters)
     const rawPendingBets = await ctx.db
       .query('blackVoidBets')
       .withIndex('by_status', (q) => q.eq('status', 'pending'))
       .order('desc')
       .take(25)
-
-    const relevantPendingBets = rawPendingBets.filter((b) => {
-      const isTarget = b.targetCharacterId ? userCharIds.has(b.targetCharacterId.toString()) : false
-      const isSender = userCharIds.has(b.senderCharacterId.toString())
-      const isOpenChallenge = !b.targetCharacterId && !isSender
-      return isTarget || isOpenChallenge
-    })
-
-    const decoratedPendingBets = await Promise.all(
-      relevantPendingBets.map(async (b) => {
+    const pendingBets = await Promise.all(
+      rawPendingBets.map(async (b) => {
         const sender = await ctx.db.get(b.senderCharacterId)
         const target = b.targetCharacterId ? await ctx.db.get(b.targetCharacterId) : null
-        const isDirect = b.targetCharacterId ? userCharIds.has(b.targetCharacterId.toString()) : false
-
         return {
           _id: b._id,
+          senderCharacterId: b.senderCharacterId,
           senderName: sender?.name || 'Unknown',
-          targetName: target?.name || null,
           targetCharacterId: b.targetCharacterId,
+          targetName: target?.name || null,
           wagerAmount: b.wagerAmount,
           deathrollValue: b.deathrollValue,
-          isDirect,
           _creationTime: b._creationTime,
         }
       })
     )
 
-    // 5. Expiring bets (accepted matches where user's character is in the match and deadline is <= 1 hour)
     const rawAcceptedBets = await ctx.db
       .query('blackVoidBets')
       .withIndex('by_status', (q) => q.eq('status', 'accepted'))
       .take(30)
-
-    const now = Date.now()
-    const userAcceptedBets = rawAcceptedBets.filter((b) => {
-      const senderIsUser = userCharIds.has(b.senderCharacterId.toString())
-      const acceptedIsUser = b.acceptedByCharacterId ? userCharIds.has(b.acceptedByCharacterId.toString()) : false
-      return senderIsUser || acceptedIsUser
-    })
-
-    const expiringBets = await Promise.all(
-      userAcceptedBets
-        .filter((b) => {
-          const deadline = b.turnDeadline || (b.updatedAt || b.createdAt) + TWENTY_FOUR_HOURS_MS
-          const timeLeftMs = deadline - now
-          // If between 0 and 60 minutes remaining and it is this user's character's turn
-          const isUserTurn = b.currentTurnCharacterId ? userCharIds.has(b.currentTurnCharacterId.toString()) : false
-          return timeLeftMs > 0 && timeLeftMs <= 60 * 60 * 1000 && isUserTurn
-        })
-        .map(async (b) => {
-          const sender = await ctx.db.get(b.senderCharacterId)
-          const acceptedBy = b.acceptedByCharacterId ? await ctx.db.get(b.acceptedByCharacterId) : null
-          const currentTurn = b.currentTurnCharacterId ? await ctx.db.get(b.currentTurnCharacterId) : null
-          const deadline = b.turnDeadline || (b.updatedAt || b.createdAt) + TWENTY_FOUR_HOURS_MS
-          const timeLeftMinutes = Math.max(1, Math.round((deadline - now) / 60000))
-
-          const myChar = b.currentTurnCharacterId ? userCharMap.get(b.currentTurnCharacterId.toString()) : null
-          const opponentName =
-            b.senderCharacterId === b.currentTurnCharacterId
-              ? acceptedBy?.name || 'Opponent'
-              : sender?.name || 'Opponent'
-
-          return {
-            _id: b._id,
-            characterName: myChar?.name || currentTurn?.name || 'Your Character',
-            opponentName,
-            wagerAmount: b.wagerAmount,
-            timeLeftMinutes,
-            turnDeadline: deadline,
-            currentRollMax: b.currentRollMax,
-          }
-        })
+    const acceptedBets = await Promise.all(
+      rawAcceptedBets.map(async (b) => {
+        const sender = await ctx.db.get(b.senderCharacterId)
+        const acceptedBy = b.acceptedByCharacterId ? await ctx.db.get(b.acceptedByCharacterId) : null
+        const currentTurn = b.currentTurnCharacterId ? await ctx.db.get(b.currentTurnCharacterId) : null
+        return {
+          _id: b._id,
+          senderCharacterId: b.senderCharacterId,
+          senderName: sender?.name || null,
+          acceptedByCharacterId: b.acceptedByCharacterId,
+          acceptedByName: acceptedBy?.name || null,
+          currentTurnCharacterId: b.currentTurnCharacterId,
+          currentTurnName: currentTurn?.name || null,
+          wagerAmount: b.wagerAmount,
+          currentRollMax: b.currentRollMax,
+          turnDeadline: b.turnDeadline,
+          updatedAt: b.updatedAt,
+          createdAt: b.createdAt,
+        }
+      })
     )
 
-    return {
-      sessions: decoratedSessions,
-      listings: decoratedListings,
-      pendingBets: decoratedPendingBets,
-      expiringBets,
+    // Slim lock-state list backing sessions.listUserJoinedSessions (session-closed toast).
+    const unlockedForJoined = await ctx.db
+      .query('sessions')
+      .withIndex('by_locked', (q) => q.eq('locked', false))
+      .take(200)
+    const recentLocked = await ctx.db
+      .query('sessions')
+      .withIndex('by_locked', (q) => q.eq('locked', true))
+      .order('desc')
+      .take(15)
+    const joinedSessions = [...unlockedForJoined, ...recentLocked].map((s) => ({
+      _id: s._id,
+      locked: s.locked,
+      world: s.world,
+      date: s.date,
+      characterIds: s.characters,
+    }))
+
+    const payload = { sessions, listings, pendingBets, acceptedBets, joinedSessions }
+    const cache = await ctx.db
+      .query('feedCache')
+      .withIndex('by_key', (q) => q.eq('key', FEED_CACHE_KEY))
+      .first()
+    if (!cache) {
+      await ctx.db.insert('feedCache', { key: FEED_CACHE_KEY, payload })
+      return
     }
+    if (JSON.stringify(cache.payload) !== JSON.stringify(payload)) {
+      await ctx.db.patch(cache._id, { payload })
+    }
+  },
+})
+
+/**
+ * Reactive query for real-time notification listener on client.
+ * Returns latest active sessions, active market listings, pending bets, and expiring bets.
+ * Reads the cron-built shared feed (refreshNotificationFeedCache) plus the caller's own characters.
+ */
+export const getNotificationFeed = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity()
+    const empty = { sessions: [], listings: [], pendingBets: [], expiringBets: [] }
+    if (!identity) return empty
+
+    const cache = await ctx.db
+      .query('feedCache')
+      .withIndex('by_key', (q) => q.eq('key', FEED_CACHE_KEY))
+      .first()
+    if (!cache) return empty
+    const shared = cache.payload as {
+      sessions: Array<{
+        _id: Id<'sessions'>; worldName: string; date?: number; system: string; isIntro: boolean
+        questName: string | null; owner: string; isPrivate: boolean; characterIds: Id<'characters'>[]; _creationTime: number
+      }>
+      listings: Array<{
+        _id: Id<'blackVoidListings'>; name: string; type: string; startingBid?: number; buyoutPrice?: number
+        sellerName: string; characterId: Id<'characters'>; _creationTime: number
+      }>
+      pendingBets: Array<{
+        _id: Id<'blackVoidBets'>; senderCharacterId: Id<'characters'>; senderName: string
+        targetCharacterId?: Id<'characters'>; targetName: string | null; wagerAmount: number
+        deathrollValue?: number; _creationTime: number
+      }>
+      acceptedBets: Array<{
+        _id: Id<'blackVoidBets'>; senderCharacterId: Id<'characters'>; senderName: string | null
+        acceptedByCharacterId?: Id<'characters'>; acceptedByName: string | null
+        currentTurnCharacterId?: Id<'characters'>; currentTurnName: string | null
+        wagerAmount: number; currentRollMax?: number; turnDeadline?: number; updatedAt?: number; createdAt: number
+      }>
+    }
+
+    const userChars = await ctx.db
+      .query('characters')
+      .withIndex('by_userId', (q) => q.eq('userId', identity.subject))
+      .take(100)
+    const userCharIds = new Set(userChars.map((c) => c._id.toString()))
+    const userCharMap = new Map(userChars.map((c) => [c._id.toString(), c]))
+    const isAdminUser = await isAdmin(ctx)
+
+    const sessions = shared.sessions
+      .filter((s) => {
+        if (!s.isPrivate) return true
+        if (isAdminUser) return true
+        if (s.owner === identity.subject) return true
+        return s.characterIds.some((cid) => userCharIds.has(cid.toString()))
+      })
+      .map(({ isPrivate: _isPrivate, characterIds: _characterIds, ...rest }) => rest)
+
+    const listings = shared.listings.map((l) => ({
+      ...l,
+      isOwnListing: userCharIds.has(l.characterId.toString()),
+    }))
+
+    const pendingBets = shared.pendingBets
+      .filter((b) => {
+        const isTarget = b.targetCharacterId ? userCharIds.has(b.targetCharacterId.toString()) : false
+        const isSender = userCharIds.has(b.senderCharacterId.toString())
+        const isOpenChallenge = !b.targetCharacterId && !isSender
+        return isTarget || isOpenChallenge
+      })
+      .map((b) => ({
+        _id: b._id,
+        senderName: b.senderName,
+        targetName: b.targetName,
+        targetCharacterId: b.targetCharacterId,
+        wagerAmount: b.wagerAmount,
+        deathrollValue: b.deathrollValue,
+        isDirect: b.targetCharacterId ? userCharIds.has(b.targetCharacterId.toString()) : false,
+        _creationTime: b._creationTime,
+      }))
+
+    const now = Date.now()
+    const expiringBets = shared.acceptedBets
+      .filter((b) => {
+        const senderIsUser = userCharIds.has(b.senderCharacterId.toString())
+        const acceptedIsUser = b.acceptedByCharacterId ? userCharIds.has(b.acceptedByCharacterId.toString()) : false
+        if (!senderIsUser && !acceptedIsUser) return false
+        const deadline = b.turnDeadline || (b.updatedAt || b.createdAt) + TWENTY_FOUR_HOURS_MS
+        const timeLeftMs = deadline - now
+        const isUserTurn = b.currentTurnCharacterId ? userCharIds.has(b.currentTurnCharacterId.toString()) : false
+        return timeLeftMs > 0 && timeLeftMs <= 60 * 60 * 1000 && isUserTurn
+      })
+      .map((b) => {
+        const deadline = b.turnDeadline || (b.updatedAt || b.createdAt) + TWENTY_FOUR_HOURS_MS
+        const myChar = b.currentTurnCharacterId ? userCharMap.get(b.currentTurnCharacterId.toString()) : null
+        const opponentName =
+          b.senderCharacterId === b.currentTurnCharacterId
+            ? b.acceptedByName || 'Opponent'
+            : b.senderName || 'Opponent'
+        return {
+          _id: b._id,
+          characterName: myChar?.name || b.currentTurnName || 'Your Character',
+          opponentName,
+          wagerAmount: b.wagerAmount,
+          timeLeftMinutes: Math.max(1, Math.round((deadline - now) / 60000)),
+          turnDeadline: deadline,
+          currentRollMax: b.currentRollMax,
+        }
+      })
+
+    return { sessions, listings, pendingBets, expiringBets }
   },
 })

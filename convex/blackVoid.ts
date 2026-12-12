@@ -96,6 +96,65 @@ export const getUserCharacters = query({
     },
 })
 
+const PENDING_LOOT_CACHE_KEY = 'pendingLootCharacters'
+
+/**
+ * Recomputes which characters have an unclaimed money cut/adjustment from locked sessions and stores the
+ * ids in leaderboardCache (orderedCharacterIds is used as a plain id set here). Only writes on change.
+ * Runs from a cron and is scheduled right after claims and session lock changes.
+ */
+export const refreshPendingLootCache = internalMutation({
+    args: {},
+    handler: async (ctx) => {
+        const pending = new Set<Id<'characters'>>()
+        const sessions = ctx.db.query('sessions').withIndex('by_locked', (q) => q.eq('locked', true))
+
+        for await (const sess of sessions) {
+            const attendees = Array.isArray(sess.characters) ? sess.characters : []
+            if (attendees.length === 0) continue
+            const lootList = sess.loot || []
+            const lootShares = computeLootShares(lootList, attendees as string[], sess.lootDistribution)
+
+            for (const charId of attendees) {
+                if (pending.has(charId)) continue
+                const sharePerPlayer = lootShares.shares[charId] ?? 0
+                const userClaimedValue = lootList.reduce((sum, item) => {
+                    if (item.isCurrency) return sum
+                    const val = item.isGood ? item.valueGP : item.valueGP / 2
+                    const claimedList = item.claimedByCharacters && item.claimedByCharacters.length > 0
+                        ? item.claimedByCharacters
+                        : (item.claimedBy ? [item.claimedBy] : [])
+                    return sum + val * claimedList.filter((id) => id === charId).length
+                }, 0)
+                const currentNetMoneyGP = Math.round((sharePerPlayer - userClaimedValue) * 100) / 100
+
+                const claimedLog = await ctx.db
+                    .query('sessionClaimedLogs')
+                    .withIndex('by_session_character', (q) => q.eq('sessionId', sess._id).eq('characterId', charId))
+                    .first()
+                const pendingAdjustment = claimedLog
+                    ? Math.round((currentNetMoneyGP - claimedLog.claimedMoneyAmount) * 100) / 100
+                    : currentNetMoneyGP
+                if (Math.abs(pendingAdjustment) > 0.001) pending.add(charId)
+            }
+        }
+
+        const orderedCharacterIds = [...pending].sort()
+        const cache = await ctx.db
+            .query('leaderboardCache')
+            .withIndex('by_key', (q) => q.eq('key', PENDING_LOOT_CACHE_KEY))
+            .first()
+        if (!cache) {
+            await ctx.db.insert('leaderboardCache', { key: PENDING_LOOT_CACHE_KEY, orderedCharacterIds })
+            return
+        }
+        const unchanged =
+            cache.orderedCharacterIds.length === orderedCharacterIds.length &&
+            [...cache.orderedCharacterIds].sort().every((id, idx) => id === orderedCharacterIds[idx])
+        if (!unchanged) await ctx.db.patch(cache._id, { orderedCharacterIds })
+    },
+})
+
 export const getUserBlackVoidNotifications = query({
     args: {},
     handler: async (ctx) => {
@@ -125,11 +184,13 @@ export const getUserBlackVoidNotifications = query({
             .withIndex('by_status', (q) => q.eq('status', 'accepted'))
             .collect()
 
-        // Pre-fetch locked sessions for loot calculation
-        const lockedSessions = await ctx.db
-            .query('sessions')
-            .withIndex('by_locked', (q) => q.eq('locked', true))
-            .collect()
+        // Precomputed set of characters with unclaimed session loot/money (see refreshPendingLootCache);
+        // avoids loading every locked session for every subscriber.
+        const pendingLootCache = await ctx.db
+            .query('leaderboardCache')
+            .withIndex('by_key', (q) => q.eq('key', PENDING_LOOT_CACHE_KEY))
+            .first()
+        const pendingLootCharacterIds = new Set<string>(pendingLootCache?.orderedCharacterIds ?? [])
 
         const charStatusMap: Record<string, { hasPendingLog: boolean; hasPendingBet: boolean; hasAnyPending: boolean }> = {}
         let userHasAnyPending = false
@@ -258,47 +319,9 @@ export const getUserBlackVoidNotifications = query({
                 }
             }
 
-            // G. Attended sessions money cuts / adjustments
-            if (!hasPendingLog) {
-                const userAttendedSessions = lockedSessions.filter(
-                    (s) => Array.isArray(s.characters) && s.characters.includes(char._id)
-                )
-
-                for (const sess of userAttendedSessions) {
-                    const lootList = sess.loot || []
-                    const attendingCount = (sess.characters || []).length || 1
-                    const lootShares = computeLootShares(lootList, (sess.characters || []) as string[], sess.lootDistribution)
-                    const totalLootValue = lootShares.totalValue
-                    const sharePerPlayer = lootShares.shares[char._id] ?? 0
-                    const userClaimedValue = lootList.reduce((sum, item) => {
-                        if (item.isCurrency) return sum
-                        const val = item.isGood ? item.valueGP : item.valueGP / 2
-                        const claimedList = item.claimedByCharacters && item.claimedByCharacters.length > 0
-                            ? item.claimedByCharacters
-                            : (item.claimedBy ? [item.claimedBy] : [])
-                        const count = claimedList.filter((id) => id === char._id).length
-                        return sum + val * count
-                    }, 0)
-                    const currentNetMoneyGP = Math.round((sharePerPlayer - userClaimedValue) * 100) / 100
-
-                    const claimedLog = await ctx.db
-                        .query('sessionClaimedLogs')
-                        .withIndex('by_session_character', (q) =>
-                            q.eq('sessionId', sess._id).eq('characterId', char._id)
-                        )
-                        .first()
-
-                    const isMoneyClaimed = Boolean(claimedLog)
-                    const previousClaimedAmount = claimedLog ? claimedLog.claimedMoneyAmount : 0
-                    const pendingMoneyAdjustmentGP = isMoneyClaimed
-                        ? Math.round((currentNetMoneyGP - previousClaimedAmount) * 100) / 100
-                        : currentNetMoneyGP
-
-                    if (Math.abs(pendingMoneyAdjustmentGP) > 0.001) {
-                        hasPendingLog = true
-                        break
-                    }
-                }
+            // G. Attended sessions money cuts / adjustments (precomputed)
+            if (!hasPendingLog && pendingLootCharacterIds.has(char._id)) {
+                hasPendingLog = true
             }
 
             // H. Void Objective (Community Objective) rewards awaiting claim
@@ -1155,6 +1178,8 @@ export const markAllCharacterTransactionsClaimed = mutation({
                 count++
             }
         }
+
+        await ctx.scheduler.runAfter(0, internal.blackVoid.refreshPendingLootCache, {})
 
         // 8. Claim Void Objective (Community Objective) rewards
         const voidContribs = await ctx.db

@@ -54,7 +54,7 @@ export default function NotificationListener() {
   const router = useRouter()
   const preferences = useQuery(api.notifications.getNotificationPreferences)
   const characters = useQuery(api.characters.listCharacters)
-  const feed = useQuery(api.notifications.getNotificationFeed)
+  const feed = useQuery(api.notifications.getNotificationFeed, preferences?.enabled ? {} : 'skip')
 
   // Mount timestamp to prevent alerting on items created prior to current browser session
   const mountTime = useRef(Date.now()).current

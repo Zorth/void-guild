@@ -36,6 +36,7 @@ import type * as quests from "../quests.js";
 import type * as quotes from "../quotes.js";
 import type * as roles from "../roles.js";
 import type * as sessions from "../sessions.js";
+import type * as usageStats from "../usageStats.js";
 import type * as users from "../users.js";
 import type * as voidObjectives from "../voidObjectives.js";
 import type * as worlds from "../worlds.js";
@@ -75,6 +76,7 @@ declare const fullApi: ApiFromModules<{
   quotes: typeof quotes;
   roles: typeof roles;
   sessions: typeof sessions;
+  usageStats: typeof usageStats;
   users: typeof users;
   voidObjectives: typeof voidObjectives;
   worlds: typeof worlds;

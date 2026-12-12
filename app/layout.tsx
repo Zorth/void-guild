@@ -9,6 +9,7 @@ import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import { Toaster } from 'sonner'
 import NotificationListener from '@/components/NotificationListener'
+import QueryKeepAlive from '@/components/QueryKeepAlive'
 import SessionClosedListener from '@/components/SessionClosedListener'
 import AchievementListener from '@/components/AchievementListener'
 import UserSync from '@/components/UserSync'
@@ -197,6 +198,7 @@ export default function RootLayout({
                     },
                   }}
                 />
+                <QueryKeepAlive />
                 <NotificationListener />
                 <SessionClosedListener />
                 <AchievementListener />

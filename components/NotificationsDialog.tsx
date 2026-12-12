@@ -40,7 +40,7 @@ interface NotificationsDialogProps {
 }
 
 export function NotificationsDialog({ open, onOpenChange }: NotificationsDialogProps) {
-  const preferences = useQuery(api.notifications.getNotificationPreferences)
+  const preferences = useQuery(api.notifications.getNotificationPreferences, open ? {} : 'skip')
   const updatePreferences = useMutation(api.notifications.updateNotificationPreferences)
 
   const [browserPermission, setBrowserPermission] = useState<'granted' | 'denied' | 'default' | 'unsupported'>('default')

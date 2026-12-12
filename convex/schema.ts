@@ -628,6 +628,20 @@ export default defineSchema({
         key: v.string(),
         orderedCharacterIds: v.array(v.id('characters')), // best rank first
     }).index('by_key', ['key']),
+    // Shared (user-independent) slice of the notification feed, rebuilt by cron so per-user subscriptions
+    // read one small document instead of sessions/listings/bets. payload shape: see buildFeedPayload in notifications.ts.
+    feedCache: defineTable({
+        key: v.string(),
+        payload: v.any(),
+    }).index('by_key', ['key']),
+    // Admin "usage stats" measurement: per-table counts/bytes, with an older baseline for growth estimates.
+    usageSnapshots: defineTable({
+        key: v.string(),
+        takenAt: v.number(),
+        tables: v.array(v.object({ name: v.string(), count: v.number(), bytes: v.number(), maxDocBytes: v.number() })),
+        previousTakenAt: v.optional(v.number()),
+        previousTables: v.optional(v.array(v.object({ name: v.string(), count: v.number(), bytes: v.number(), maxDocBytes: v.number() }))),
+    }).index('by_key', ['key']),
 })
 
 

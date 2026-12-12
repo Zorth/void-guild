@@ -316,32 +316,28 @@ export const listUserJoinedSessions = query({
     const userCharacters = await ctx.db
       .query('characters')
       .withIndex('by_userId', (q) => q.eq('userId', user.subject))
-      .collect()
-    
+      .take(100)
+
     const userCharacterIds = new Set(userCharacters.map(c => c._id))
     if (userCharacterIds.size === 0) return []
 
-    const unlockedSessions = await ctx.db
-      .query('sessions')
-      .withIndex('by_locked', (q) => q.eq('locked', false))
-      .collect()
+    // Cron/lock-built slim list (see refreshNotificationFeedCache) instead of reading full session documents.
+    const cache = await ctx.db
+      .query('feedCache')
+      .withIndex('by_key', (q) => q.eq('key', 'notificationFeed'))
+      .first()
+    const joined = ((cache?.payload as { joinedSessions?: Array<{
+      _id: Id<'sessions'>; locked: boolean; world: Id<'worlds'>; date?: number; characterIds: Id<'characters'>[]
+    }> } | undefined)?.joinedSessions) ?? []
 
-    const recentLockedSessions = await ctx.db
-      .query('sessions')
-      .withIndex('by_locked', (q) => q.eq('locked', true))
-      .order('desc')
-      .take(15)
-
-    const allSessions = [...unlockedSessions, ...recentLockedSessions]
-    
-    return allSessions.filter(session => 
-        session.characters.some(charId => userCharacterIds.has(charId))
-    ).map(session => ({
+    return joined
+      .filter(session => session.characterIds.some(charId => userCharacterIds.has(charId)))
+      .map(session => ({
         _id: session._id,
         locked: session.locked,
         world: session.world,
         date: session.date
-    }))
+      }))
   }
 })
 
@@ -1829,6 +1825,8 @@ export const lockSession = mutation({
       }
   
       await ctx.db.patch(args.sessionId, { locked: true, xpGains })
+      await ctx.scheduler.runAfter(0, internal.blackVoid.refreshPendingLootCache, {})
+      await ctx.scheduler.runAfter(0, internal.notifications.refreshNotificationFeedCache, {})
 
       if (session.questId) {
         const questDoc = await ctx.db.get(session.questId)
@@ -1976,6 +1974,8 @@ export const unlockSession = mutation({
       }
 
       await ctx.db.patch(args.sessionId, { locked: false, xpGains: [] })
+      await ctx.scheduler.runAfter(0, internal.blackVoid.refreshPendingLootCache, {})
+      await ctx.scheduler.runAfter(0, internal.notifications.refreshNotificationFeedCache, {})
       await syncSessionAttendeesAchievements(ctx, session)
     }
 })
@@ -1995,6 +1995,8 @@ export const forceLockSession = mutation({
       if (session.locked) return
   
       await ctx.db.patch(args.sessionId, { locked: true, xpGains: [] })
+      await ctx.scheduler.runAfter(0, internal.blackVoid.refreshPendingLootCache, {})
+      await ctx.scheduler.runAfter(0, internal.notifications.refreshNotificationFeedCache, {})
 
       if (session.questId) {
         const questDoc = await ctx.db.get(session.questId)
@@ -2109,6 +2111,8 @@ export const forceUnlockSession = mutation({
       }
 
       await ctx.db.patch(args.sessionId, { locked: false, xpGains: [] })
+      await ctx.scheduler.runAfter(0, internal.blackVoid.refreshPendingLootCache, {})
+      await ctx.scheduler.runAfter(0, internal.notifications.refreshNotificationFeedCache, {})
       await syncSessionAttendeesAchievements(ctx, session)
     }
 })
@@ -2682,6 +2686,8 @@ export const toggleSessionMoneyClaimed = mutation({
         await adjustCharacterMoney(ctx, args.characterId, args.currentNetMoneyGP)
       }
     }
+    await ctx.scheduler.runAfter(0, internal.blackVoid.refreshPendingLootCache, {})
+      await ctx.scheduler.runAfter(0, internal.notifications.refreshNotificationFeedCache, {})
   },
 })
 

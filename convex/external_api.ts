@@ -2558,6 +2558,7 @@ export const toggleBlackVoidSessionClaimed = mutation({
                 claimedMoneyAmount: args.currentNetMoneyGP,
                 claimedAt: Date.now(),
             })
+            await ctx.scheduler.runAfter(0, internal.blackVoid.refreshPendingLootCache, {})
             return { success: true, isMoneyClaimed: true, claimedMoneyAmount: args.currentNetMoneyGP }
         }
     },
@@ -2856,6 +2857,7 @@ export const markAllBlackVoidLogClaimed = mutation({
                 })
             }
         }
+        await ctx.scheduler.runAfter(0, internal.blackVoid.refreshPendingLootCache, {})
 
         // Mark Void Objective rewards
         const voidContribs = await ctx.db

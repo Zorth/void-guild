@@ -2,7 +2,10 @@
 
 import { useState } from 'react'
 import { UserButton } from '@clerk/nextjs'
-import { Trophy, Key, Bell, CalendarDays } from 'lucide-react'
+import { useQuery } from 'convex/react'
+import { Trophy, Key, Bell, CalendarDays, Gauge } from 'lucide-react'
+import { api } from '@/convex/_generated/api'
+import { UsageStatsDialog } from '@/components/UsageStatsDialog'
 import { CalendarFeedDialog } from '@/components/CalendarFeedDialog'
 import { DragonHeadIcon } from '@/components/characters/MembershipBadge'
 import AchievementsModal from '@/components/AchievementsModal'
@@ -14,6 +17,8 @@ export default function CustomUserButton() {
   const [isApiDialogOpen, setIsApiDialogOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
+  const [isUsageOpen, setIsUsageOpen] = useState(false)
+  const isAdmin = useQuery(api.sessions.isAdminQuery)
 
   return (
     <>
@@ -50,6 +55,13 @@ export default function CustomUserButton() {
             labelIcon={<Key className="h-4 w-4 text-amber-400" />}
             onClick={() => setIsApiDialogOpen(true)}
           />
+          {isAdmin ? (
+            <UserButton.Action
+              label="Usage Stats"
+              labelIcon={<Gauge className="h-4 w-4 text-emerald-400" />}
+              onClick={() => setIsUsageOpen(true)}
+            />
+          ) : null}
         </UserButton.MenuItems>
       </UserButton>
 
@@ -72,6 +84,8 @@ export default function CustomUserButton() {
         open={isApiDialogOpen}
         onOpenChange={setIsApiDialogOpen}
       />
+
+      {isAdmin ? <UsageStatsDialog open={isUsageOpen} onOpenChange={setIsUsageOpen} /> : null}
     </>
   )
 }

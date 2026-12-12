@@ -72,10 +72,10 @@ export default function CharacterDetailsDialog({
     api.characters.getCharacterProfile,
     characterId ? { characterId } : 'skip'
   )
-  const unlockedAchievementIds = useQuery(api.achievements.getUserUnlockedAchievementIds) || []
-  const userWorldStreaks = useQuery(api.worlds.getUserWorldStreaks) || []
-  const characterRanks = useQuery(api.characters.getCharacterLeaderboardRanks)
-  const allWorlds = useQuery(api.worlds.getAllWorlds)
+  const unlockedAchievementIds = useQuery(api.achievements.getUserUnlockedAchievementIds, isOpen ? {} : 'skip') || []
+  const userWorldStreaks = useQuery(api.worlds.getUserWorldStreaks, isOpen ? {} : 'skip') || []
+  const characterRanks = useQuery(api.characters.getCharacterLeaderboardRanks, isOpen ? {} : 'skip')
+  const allWorlds = useQuery(api.worlds.getAllWorlds, isOpen ? {} : 'skip')
 
   const sortedWorlds = useMemo(() => {
     if (!allWorlds) return []

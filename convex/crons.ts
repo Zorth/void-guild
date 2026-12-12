@@ -43,4 +43,24 @@ crons.interval(
   internal.characters.refreshCharacterRanks
 );
 
+/**
+ * Safety net for the pending-loot cache used by getUserBlackVoidNotifications; claims and lock changes
+ * refresh it immediately, this catches other session edits (e.g. loot changes).
+ */
+crons.interval(
+  "refresh pending loot cache",
+  { minutes: 15 },
+  internal.blackVoid.refreshPendingLootCache
+);
+
+/**
+ * Rebuild the shared notification feed slice (see getNotificationFeed). New sessions/listings/bets
+ * reach notification toasts within this interval.
+ */
+crons.interval(
+  "refresh notification feed cache",
+  { minutes: 5 },
+  internal.notifications.refreshNotificationFeedCache
+);
+
 export default crons;

@@ -31,7 +31,7 @@ function FirefoxIcon({ className }: { className?: string }) {
 }
 
 export function ApiKeyDialog({ open, onOpenChange }: { open?: boolean, onOpenChange?: (open: boolean) => void }) {
-    const apiKey = useQuery(api.users.getApiKey)
+    const apiKey = useQuery(api.users.getApiKey, open ? {} : 'skip')
     const generateKey = useMutation(api.users.generateApiKey)
     const revokeKey = useMutation(api.users.revokeApiKey)
     
