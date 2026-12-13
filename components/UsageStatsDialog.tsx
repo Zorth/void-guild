@@ -175,7 +175,7 @@ export function UsageStatsDialog({ open, onOpenChange }: { open: boolean; onOpen
               <h3 className="text-sm font-semibold">Warnings</h3>
               {warnings.length === 0 ? (
                 <div className="flex items-center gap-2 text-sm text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4" /> Nothing is close to a limit.
+                  <CheckCircle2 className="h-4 w-4" /> Database size and document limits look fine.
                 </div>
               ) : (
                 warnings.map((w, i) => (
@@ -199,6 +199,13 @@ export function UsageStatsDialog({ open, onOpenChange }: { open: boolean; onOpen
                   </div>
                 ))
               )}
+              <div className="flex gap-2 rounded border border-zinc-700 bg-zinc-900 p-2 text-xs text-zinc-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
+                <span>
+                  Not checked here: function calls (1M/month) and database I/O (1 GB/month). Only the Convex dashboard
+                  can show those, so use the dashboard link above to see whether you are over.
+                </span>
+              </div>
             </section>
 
             <section className="space-y-3">

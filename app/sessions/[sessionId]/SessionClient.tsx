@@ -1,5 +1,6 @@
 'use client'
 
+import { useAdminMode, AdminModeToggle } from '@/components/AdminModeProvider'
 import { useParams, notFound } from 'next/navigation'
 import { useQuery, useMutation, useAction, Authenticated, Unauthenticated } from 'convex/react'
 import { api } from '@/convex/_generated/api'
@@ -101,7 +102,7 @@ export default function SessionClient() {
   const syncAndGetAchievements = useMutation(api.achievements.syncAndGetAchievements)
   const sendNotification = useAction(api.discord.sendSessionNotification)
 
-  const isAdmin = useQuery(api.sessions.isAdminQuery)
+  const { isAdmin } = useAdminMode()
   const allCharacters = useQuery(api.characters.listAllCharacters, isAdmin ? undefined : "skip")
   const worldQuests = useQuery(api.quests.getQuestsByWorld, session?.world ? { worldId: session.world } : "skip")
   const currentObjective = useQuery(api.voidObjectives.getCurrentObjective)
@@ -742,6 +743,7 @@ export default function SessionClient() {
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-background flex flex-col px-4">
+      <AdminModeToggle />
       <div className="grid grid-cols-1 lg:grid-cols-[672px_320px] 2xl:grid-cols-[1fr_672px_1fr] gap-8 justify-center flex-1 w-full max-w-[1600px] mx-auto">
         {/* Header row spanning all columns */}
         <header className="col-span-full py-8 pt-[calc(2rem+env(safe-area-inset-top))]">

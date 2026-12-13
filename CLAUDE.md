@@ -83,3 +83,14 @@ All backend code in `convex/` must strictly adhere to the following platform res
   * Running a session as a GM (`s.gmCharacter === character._id`) must **never** increment a character's player attendance streak or world streak, nor can it count as a world session played by that character.
   * Running a session as a GM does **not** break a character's ongoing player attendance streak (it is skipped neutrally).
 * **Achievements & Milestones**: Companion milestones (e.g. `character_streak_3/5/10`) and world streak achievements must strictly evaluate only active player attendee records (`s.characters` where `s.gmCharacter !== charId`).
+
+---
+
+## 7. Admin Mode
+
+* On session and world pages, admin-only UI must be gated by `useAdminMode().isAdmin` (`components/AdminModeProvider.tsx`), never by a raw `useQuery(api.sessions.isAdminQuery)`. Admin mode is off by default so admins see the same page as everyone else; the owner always sees their own edit controls.
+* Server-side authorization still uses `isAdmin(ctx)`; admin mode is a UI filter only.
+
+## 8. Discord Bot Integration
+
+* Void Guild slash commands run in the separate `discord-bot` project (`src/voidguild/`), not in `app/api/interactions/route.ts`. Changes to command behaviour must be made there and the bot redeployed. See the `discord-bot` README, section 4.

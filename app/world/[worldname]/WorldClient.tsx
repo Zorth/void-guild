@@ -1,5 +1,6 @@
 'use client'
 
+import { AdminModeToggle } from '@/components/AdminModeProvider'
 import { useParams, notFound, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
@@ -330,6 +331,7 @@ export default function WorldClient() {
 
   return (
     <div className="container mx-auto py-8 px-4 max-w-7xl pt-[calc(2rem+env(safe-area-inset-top))]">
+      <AdminModeToggle />
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-8">
         <Button variant="ghost" size="sm" className="sm:px-3 sm:w-auto w-9 px-0" asChild>
           <Link href="/">

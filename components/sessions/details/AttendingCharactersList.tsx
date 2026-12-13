@@ -1,5 +1,6 @@
 'use client'
 
+import { useAdminMode } from '@/components/AdminModeProvider'
 import Link from 'next/link'
 import { useState, useMemo } from 'react'
 import { Book, Trash2, Loader2, Sparkles, Flame, Trophy, Star, Users, ExternalLink, Globe, Medal, Crown, Quote, Skull } from 'lucide-react'
@@ -101,7 +102,7 @@ export default function AttendingCharactersList({
   const giveCommendation = useMutation(api.commendations.giveCommendation)
   const recordWikiVisit = useMutation(api.users.recordWikiVisit)
   const syncAndGetAchievements = useMutation(api.achievements.syncAndGetAchievements)
-  const isAdmin = useQuery(api.sessions.isAdminQuery)
+  const { isAdmin } = useAdminMode()
   const canMarkDied = Boolean((isSessionOwner || isAdmin) && sessionId)
 
   const handleCommend = async (

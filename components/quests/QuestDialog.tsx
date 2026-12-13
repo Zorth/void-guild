@@ -1,5 +1,6 @@
 'use client'
 
+import { useAdminMode } from '@/components/AdminModeProvider'
 import { useState, useEffect } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
@@ -78,7 +79,7 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
   const [dungeonEntrances, setDungeonEntrances] = useState<Array<{ name: string; startLevel: number; levelPF?: number; levelDnD?: number }>>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const isAdmin = useQuery(api.sessions.isAdminQuery)
+  const { isAdmin } = useAdminMode()
   const createQuest = useMutation(api.quests.createQuest)
   const updateQuest = useMutation(api.quests.updateQuest)
 

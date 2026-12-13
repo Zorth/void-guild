@@ -15,6 +15,7 @@ import AchievementListener from '@/components/AchievementListener'
 import UserSync from '@/components/UserSync'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import Footer from '@/components/Footer'
+import { AdminModeProvider } from '@/components/AdminModeProvider'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -180,6 +181,7 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable} ${oxProto.variable} ${taroca.variable} ${gin.variable} ${sabon.variable} ${medievalSharp.variable} ${unifrakturCook.variable} ${cinzelDec.variable} ${fredoka.variable} ${caveat.variable} ${shareTechMono.variable} antialiased font-sans`}>
         <ClerkProvider>
           <ConvexClientProvider>
+            <AdminModeProvider>
             <TooltipProvider>
                 <div className="min-h-screen min-h-[100dvh] flex flex-col">
                   <div className="flex-1">
@@ -221,6 +223,7 @@ export default function RootLayout({
                   </defs>
                 </svg>
             </TooltipProvider>
+            </AdminModeProvider>
           </ConvexClientProvider>
         </ClerkProvider>
         <Analytics />

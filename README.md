@@ -141,6 +141,21 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 ---
 
+## Admin Mode
+
+Users with admin permissions see a floating **Admin mode** switch (bottom-left) on session pages and world pages. It is **off by default**, and while off the admin sees exactly what a regular user sees: owner-only tools (editing quests, locking/unlocking sessions, GM sidebar tools, marking characters as died) only appear to the session or world owner. Switching it on reveals the admin overrides. The setting lives in memory only and resets on reload.
+
+* State: `components/AdminModeProvider.tsx` (`useAdminMode()` returns `isAdmin`, true only when the user is an admin **and** the switch is on; `canUseAdminMode` is the raw permission).
+* In session and world components, use `useAdminMode().isAdmin` instead of querying `api.sessions.isAdminQuery` directly. Backend authorization is unchanged: Convex functions still check `isAdmin(ctx)` themselves.
+
+## Discord Bot (Void Guild slash commands)
+
+The Void Guild slash commands (`/vote-quest`, `/cast-vote`, and the rest) are served by the separate `discord-bot` project over the Discord gateway, using the Void Guild bot token and reading data from this app's Convex deployment. `app/api/interactions/route.ts` is the legacy HTTP endpoint, and `scripts/register-commands.mjs` is the legacy registration script (it overwrites the application's command list without `/cast-vote`, so don't run it for the Void Guild application); Discord only delivers interactions to one place, so the application's *Interactions Endpoint URL* must be cleared for the bot to receive them.
+
+`/vote-quest` polls get number reactions from the bot; votes by reaction (the bot removes the reaction afterwards) and `/cast-vote` count together, and the poll embed shows per-option counts and the leading quest(s). Setup, environment variables and deployment are documented in the `discord-bot` README (section 4).
+
+---
+
 ## Developer & API Documentation
 
 For detailed subagent rules, coding standards, external APIs, and Convex function guidelines, refer to:

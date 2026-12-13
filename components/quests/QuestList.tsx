@@ -1,5 +1,6 @@
 'use client'
 
+import { useAdminMode } from '@/components/AdminModeProvider'
 import { useQuery, useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { Id } from '@/convex/_generated/dataModel'
@@ -47,7 +48,7 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
     api.quests.getSuggestedQuestsByWorld,
     worldId ? { worldId } : 'skip'
   )
-  const isAdmin = useQuery(api.sessions.isAdminQuery)
+  const { isAdmin } = useAdminMode()
   const deleteQuest = useMutation(api.quests.deleteQuest)
   const approveSuggestedQuest = useMutation(api.quests.approveSuggestedQuest)
   const rejectSuggestedQuest = useMutation(api.quests.rejectSuggestedQuest)

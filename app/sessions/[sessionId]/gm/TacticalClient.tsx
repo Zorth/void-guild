@@ -1,5 +1,6 @@
 'use client'
 
+import { useAdminMode, AdminModeToggle } from '@/components/AdminModeProvider'
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -98,7 +99,7 @@ const TOTAL_SLOTS = 11 // 3 on top, 4 on left flank, 4 on right flank (corner se
 
 export default function TacticalClient({ sessionId }: { sessionId: string }) {
   const session = useQuery(api.sessions.getSession, { sessionId })
-  const isAdmin = useQuery(api.sessions.isAdminQuery)
+  const { isAdmin } = useAdminMode()
   const updatePerceptionMutation = useMutation(api.characters.updateCharacterPerception)
 
   // Character perceptions
@@ -1143,7 +1144,7 @@ export default function TacticalClient({ sessionId }: { sessionId: string }) {
   const rightCornerOccupied = tacticalState.tableSlots[7] !== null
   const rightFlankOccupied = [8, 9, 10].filter((idx) => tacticalState.tableSlots[idx] !== null)
 
-  if (session === undefined || isAdmin === undefined) {
+  if (session === undefined) {
     return (
       <div className="min-h-screen bg-background flex flex-col p-6 space-y-6">
         <Skeleton className="h-10 w-48" />
@@ -1159,6 +1160,7 @@ export default function TacticalClient({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col w-full selection:bg-purple-500/30">
+      <AdminModeToggle />
       {/* Top Header Bar */}
       <header className="sticky top-0 z-30 flex items-center justify-between px-4 sm:px-8 py-3 bg-card/80 backdrop-blur-md border-b border-border/50">
         <div className="flex items-center gap-3">

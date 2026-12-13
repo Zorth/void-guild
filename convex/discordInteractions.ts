@@ -600,6 +600,37 @@ export const getUserUnclaimedSummary = query({
   },
 });
 
+/** Autocomplete label for a quest: name, level range and dungeon tag, capped at Discord's 100 characters. */
+function questAutocompleteLabel(q: Doc<'quests'>): string {
+    let lvlStr = "";
+    if (q.levelPF !== undefined && q.levelDnD !== undefined) {
+      lvlStr = `PF:${q.levelPF}/DnD:${q.levelDnD}`;
+    } else if (q.levelPF !== undefined) {
+      lvlStr = `PF:${q.levelPF}`;
+    } else if (q.levelDnD !== undefined) {
+      lvlStr = `DnD:${q.levelDnD}`;
+    } else if (q.level !== undefined) {
+      lvlStr = `Lvl ${q.level}`;
+    } else {
+      lvlStr = "TBD";
+    }
+
+    let dungeonTag = "";
+    if (q.isDungeon) {
+      if (q.showTotalDungeonLevels) {
+        const total = q.totalDungeonLevels || 1;
+        const cur = q.currentDungeonLevel || 1;
+        const rem = Math.max(0, total - cur + 1);
+        dungeonTag = ` [🏰 ${rem} left]`;
+      } else {
+        dungeonTag = ` [🏰 Dungeon]`;
+      }
+    }
+
+  const label = `${q.name} (${lvlStr})${dungeonTag}`.substring(0, 100)
+  return label
+}
+
 /**
  * Searches active available quests for autocomplete in a session forum thread or globally.
  */
@@ -643,38 +674,10 @@ export const searchQuestsForSession = query({
       ? activeQuests.filter((q) => q.name.toLowerCase().includes(queryLower))
       : activeQuests;
 
-    return filtered.slice(0, 25).map((q) => {
-      let lvlStr = "";
-      if (q.levelPF !== undefined && q.levelDnD !== undefined) {
-        lvlStr = `PF:${q.levelPF}/DnD:${q.levelDnD}`;
-      } else if (q.levelPF !== undefined) {
-        lvlStr = `PF:${q.levelPF}`;
-      } else if (q.levelDnD !== undefined) {
-        lvlStr = `DnD:${q.levelDnD}`;
-      } else if (q.level !== undefined) {
-        lvlStr = `Lvl ${q.level}`;
-      } else {
-        lvlStr = "TBD";
-      }
-
-      let dungeonTag = "";
-      if (q.isDungeon) {
-        if (q.showTotalDungeonLevels) {
-          const total = q.totalDungeonLevels || 1;
-          const cur = q.currentDungeonLevel || 1;
-          const rem = Math.max(0, total - cur + 1);
-          dungeonTag = ` [🏰 ${rem} left]`;
-        } else {
-          dungeonTag = ` [🏰 Dungeon]`;
-        }
-      }
-
-      const label = `${q.name} (${lvlStr})${dungeonTag}`.substring(0, 100);
-      return {
-        name: label,
-        value: q._id,
-      };
-    });
+    return filtered.slice(0, 25).map((q) => ({
+      name: questAutocompleteLabel(q),
+      value: q._id,
+    }));
   },
 });
 
@@ -760,5 +763,56 @@ export const getMultiQuestVoteDetails = query({
       defaultWorldName,
       options: resolvedOptions,
     };
+  },
+});
+
+
+/**
+ * Compact lists for the Discord bot's local autocomplete cache. The bot fetches this once per few
+ * minutes instead of running a full-table search query on every keystroke.
+ */
+export const autocompleteIndex = query({
+  args: {},
+  handler: async (ctx) => {
+    const sessions = await ctx.db
+      .query("sessions")
+      .withIndex("by_locked", (q) => q.eq("locked", false))
+      .collect();
+    const worlds = await ctx.db.query("worlds").take(1000);
+    const characters = await ctx.db.query("characters").take(5000);
+    const quests = await ctx.db.query("quests").take(5000);
+
+    const worldMap = new Map(worlds.map((w) => [w._id, w.name]));
+    const formatter = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Brussels' });
+
+    return {
+      sessions: sessions.map((s) => {
+        let dateStr = "Planning";
+        if (s.date) {
+          const parts = formatter.formatToParts(new Date(s.date));
+          const day = parts.find((p) => p.type === 'day')?.value || "01";
+          const month = parts.find((p) => p.type === 'month')?.value || "01";
+          dateStr = `${day}/${month}`;
+        }
+        return { name: `${worldMap.get(s.world) || "Unknown World"} (${dateStr})`, id: s._id };
+      }),
+      worlds: worlds.map((w) => w.name),
+      characters: characters.map((c) => ({ name: c.name, label: `${c.name} (Lvl ${c.lvl} ${c.class || ''})` })),
+      quests: quests
+        .filter((q) => !q.isCompleted && !q.isHidden && !q.isSuggested)
+        .map((q) => ({ id: q._id, name: q.name, worldId: q.worldId ?? null, label: questAutocompleteLabel(q) })),
+    };
+  },
+});
+
+/** Resolves a Discord thread to its session's world (used to scope quest autocomplete). */
+export const worldForThread = query({
+  args: { threadId: v.string() },
+  handler: async (ctx, args) => {
+    const session = await ctx.db
+      .query("sessions")
+      .withIndex("by_discordThreadId", (q) => q.eq("discordThreadId", args.threadId))
+      .first();
+    return session?.world ?? null;
   },
 });
