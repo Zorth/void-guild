@@ -1285,3 +1285,16 @@
 :root {
   color-scheme: dark;
 }
+
+/* Guild Report nebula: transform-only drift so the browser animates it on the compositor. */
+@keyframes nebula-drift {
+  from { transform: translate3d(-5%, -4%, 0) scale(1); }
+  to { transform: translate3d(5%, 4%, 0) scale(1.15); }
+}
+.nebula-cloud {
+  animation: nebula-drift 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nebula-cloud { animation: none; }
+}

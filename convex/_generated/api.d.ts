@@ -23,6 +23,7 @@ import type * as discord from "../discord.js";
 import type * as discordHelpers from "../discordHelpers.js";
 import type * as discordInteractions from "../discordInteractions.js";
 import type * as external_api from "../external_api.js";
+import type * as guildReport from "../guildReport.js";
 import type * as http from "../http.js";
 import type * as icsHelpers from "../icsHelpers.js";
 import type * as lootDistribution from "../lootDistribution.js";
@@ -63,6 +64,7 @@ declare const fullApi: ApiFromModules<{
   discordHelpers: typeof discordHelpers;
   discordInteractions: typeof discordInteractions;
   external_api: typeof external_api;
+  guildReport: typeof guildReport;
   http: typeof http;
   icsHelpers: typeof icsHelpers;
   lootDistribution: typeof lootDistribution;

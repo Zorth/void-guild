@@ -94,3 +94,8 @@ All backend code in `convex/` must strictly adhere to the following platform res
 ## 8. Discord Bot Integration
 
 * Void Guild slash commands run in the separate `discord-bot` project (`src/voidguild/`), not in `app/api/interactions/route.ts`. Changes to command behaviour must be made there and the bot redeployed. See the `discord-bot` README, section 4.
+
+## 9. Guild Report
+
+* `/report` (`components/report/`) is a December-only, story-style yearly recap. Data comes from one query, `convex/guildReport.ts` `getGuildReport`, which returns `null` outside December. The home prompt/banner use the cheap `getPromptState` query; the answer is stored on `users.guildReportResponse`.
+* The shareable image is drawn on a canvas (`shareImage.ts`), not captured from the DOM. GM-run sessions never count as player sessions.

@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Trophy, Book, Globe, Sparkles, Coins, Key } from 'lucide-react'
 import { DragonHeadIcon } from '@/components/characters/MembershipBadge'
 import ActivityFeed from '@/components/ActivityFeed'
+import { GuildReportEntry } from '@/components/report/GuildReportEntry'
 import VoidObjectiveWidget from '@/components/VoidObjectiveWidget'
 import { useState, useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
@@ -184,6 +185,7 @@ export function HomeClient({ skeleton }: { skeleton: React.ReactNode }) {
       </AuthLoading>
 
       <Authenticated>
+        <GuildReportEntry />
         <Characters filters={{ pf: pfFilter, dnd: dndFilter }} />
         <div className="mt-16 grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
           <VoidObjectiveWidget />

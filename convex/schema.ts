@@ -220,6 +220,11 @@ export default defineSchema({
         extraSessionsPlayed: v.optional(v.number()),
         extraSessionsRan: v.optional(v.number()),
         logoClicks: v.optional(v.number()),
+        // Answer to the yearly "view your Guild Report?" prompt; only the latest year is kept.
+        guildReportResponse: v.optional(v.object({
+            year: v.number(),
+            choice: v.union(v.literal('viewed'), v.literal('declined')),
+        })),
         visitedWorld: v.optional(v.boolean()),
         visitedWiki: v.optional(v.boolean()),
         visitedLeaderboard: v.optional(v.boolean()),
