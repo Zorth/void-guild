@@ -4,7 +4,6 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { useQuery } from 'convex/react'
 import { ShieldCheck } from 'lucide-react'
 import { api } from '@/convex/_generated/api'
-import { Switch } from '@/components/ui/switch'
 
 interface AdminModeValue {
   /** True only when the user is an admin AND has switched admin mode on. */
@@ -37,15 +36,25 @@ export function useAdminMode(): AdminModeValue {
   return ctx
 }
 
-/** Floating toggle, rendered only for users with admin permissions. */
+/** Floating icon toggle (filled when active), rendered only for users with admin permissions. */
 export function AdminModeToggle() {
   const { canUseAdminMode, adminMode, setAdminMode } = useAdminMode()
   if (!canUseAdminMode) return null
   return (
-    <label className="fixed bottom-4 left-4 z-40 flex cursor-pointer items-center gap-2 rounded-full border border-purple-500/40 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-200 shadow-lg backdrop-blur">
-      <ShieldCheck className={`h-4 w-4 ${adminMode ? 'text-purple-400' : 'text-slate-500'}`} />
-      Admin mode
-      <Switch checked={adminMode} onCheckedChange={setAdminMode} />
-    </label>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={adminMode}
+      aria-label="Admin mode"
+      title={adminMode ? 'Admin mode on' : 'Admin mode off'}
+      onClick={() => setAdminMode(!adminMode)}
+      className={`fixed bottom-4 left-4 z-40 flex h-10 w-10 items-center justify-center rounded-full border shadow-lg backdrop-blur transition-colors ${
+        adminMode
+          ? 'border-purple-400 bg-purple-600 text-white'
+          : 'border-slate-600 bg-slate-900/90 text-slate-400 hover:text-slate-200'
+      }`}
+    >
+      <ShieldCheck className="h-5 w-5" />
+    </button>
   )
 }
