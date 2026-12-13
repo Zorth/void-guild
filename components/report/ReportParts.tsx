@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode, type SVGProps } from 'react'
 import { motion, animate } from 'framer-motion'
 import { cn } from '@/lib/utils'
 
@@ -42,6 +42,68 @@ function Corner({ className }: { className: string }) {
       <path d="M3 44V14C3 7 7 3 14 3h30" />
       <path d="M10 44V18c0-4 4-8 8-8h26" opacity=".55" />
       <circle cx="14" cy="14" r="3" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** Closed smooth path through points around a circle, wobbled so the edge looks like poured wax. */
+function waxBlobPath(cx: number, cy: number, r: number) {
+  const n = 16
+  const pts = Array.from({ length: n }, (_, i) => {
+    const angle = (i / n) * Math.PI * 2
+    const wobble = 1 + 0.05 * Math.sin(i * 2.3 + 0.7) + 0.045 * Math.sin(i * 5.1 + 1.9) + (i % 5 === 0 ? 0.04 : 0)
+    return [cx + Math.cos(angle) * r * wobble, cy + Math.sin(angle) * r * wobble] as const
+  })
+  const at = (i: number) => pts[(i + n) % n]
+  let d = `M ${at(0)[0].toFixed(2)} ${at(0)[1].toFixed(2)}`
+  for (let i = 0; i < n; i++) {
+    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+    d += ` C ${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(2)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(2)}, ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(2)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(2)}, ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`
+  }
+  return d + ' Z'
+}
+
+const WAX_BLOB = waxBlobPath(50, 50, 43)
+
+/**
+ * Wax seal: an irregular glossy blob of red wax with a pressed ring, and the Void logo stamped into it
+ * (light edge top-left, shadow bottom-right). Pure gradients, no filters, so it stays cheap to animate.
+ */
+export function VoidSeal({ className }: { className?: string }) {
+  const id = useId().replace(/:/g, '')
+  const logo = '/Void_Logo.svg'
+  const stamp = (props: SVGProps<SVGRectElement>) => <rect x="0" y="0" width="100" height="100" mask={`url(#${id}-m)`} {...props} />
+  return (
+    <svg viewBox="0 0 100 100" className={cn('drop-shadow-[0_5px_8px_rgba(0,0,0,0.65)]', className)} aria-hidden="true">
+      <defs>
+        <radialGradient id={`${id}-w`} cx="35%" cy="28%" r="80%">
+          <stop offset="0" stopColor="#d84848" />
+          <stop offset="0.55" stopColor="#a82323" />
+          <stop offset="1" stopColor="#6e1212" />
+        </radialGradient>
+        <radialGradient id={`${id}-i`} cx="60%" cy="65%" r="75%">
+          <stop offset="0" stopColor="#8f1d1d" />
+          <stop offset="1" stopColor="#b83030" />
+        </radialGradient>
+        <mask id={`${id}-m`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <image href={logo} x="16" y="16" width="68" height="68" />
+        </mask>
+        {/* Relief layers are clipped to the logo disc so only the swirl edges pick up light and shadow. */}
+        <clipPath id={`${id}-c`}>
+          <circle cx="50" cy="50" r="33.6" />
+        </clipPath>
+      </defs>
+      <path d={WAX_BLOB} fill={`url(#${id}-w)`} />
+      <path d={WAX_BLOB} fill="none" stroke="#e86a6a" strokeOpacity="0.45" strokeWidth="1.2" />
+      {/* The stamped disc: a soft shaded edge instead of a hard groove, so no dark ring shows around the logo. */}
+      <circle cx="50" cy="50" r="34" fill={`url(#${id}-i)`} />
+      <circle cx="50" cy="50" r="34" fill="none" stroke="#f08a80" strokeOpacity="0.35" strokeWidth="0.8" />
+      <g clipPath={`url(#${id}-c)`}>
+        {stamp({ fill: '#3d0a0a', transform: 'translate(1.3 1.5)', opacity: 0.85 })}
+        {stamp({ fill: '#ff9d90', transform: 'translate(-1.1 -1.2)', opacity: 0.7 })}
+        {stamp({ fill: '#c63c3c' })}
+      </g>
+      <ellipse cx="34" cy="24" rx="14" ry="6" fill="#fff" opacity="0.16" transform="rotate(-35 34 24)" />
     </svg>
   )
 }
@@ -93,17 +155,17 @@ export function ParchmentCard({
             transition={{ duration: 1.1, delay: 0.7, ease: 'easeInOut' }}
             className="pointer-events-none absolute inset-y-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/40 to-transparent"
           />
-          <div className={cn('relative px-8 pb-10 pt-12 sm:px-12', scroll && 'max-h-[calc(100dvh-17rem)] overflow-y-auto')}>{children}</div>
+          <div className={cn('relative px-8 pb-10 pt-14 sm:px-12', scroll && 'max-h-[calc(100dvh-17rem)] overflow-y-auto')}>{children}</div>
         </div>
-        <div className="pointer-events-none absolute inset-x-0 -top-6 flex justify-center">
+        <div className="pointer-events-none absolute inset-x-0 -top-10 flex justify-center">
           {/* Stamps down: starts oversized and lands with a quick settle. */}
           <motion.div
             initial={{ scale: 1.8, opacity: 0, rotate: -12 }}
             animate={{ scale: 1, opacity: 1, rotate: 0 }}
             transition={{ type: 'spring', stiffness: 420, damping: 24, delay: 0.7 }}
-            className={cn(displayFont, 'flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#5c1010] bg-[radial-gradient(circle_at_35%_30%,#e25555,#8c1d1d_70%)] text-xl font-bold text-[#ffd9a0] shadow-[0_4px_12px_rgba(0,0,0,0.6)]')}
+            className="drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]"
           >
-            V
+            <VoidSeal className="h-20 w-20" />
           </motion.div>
         </div>
       </motion.div>

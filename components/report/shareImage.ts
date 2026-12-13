@@ -41,6 +41,38 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: number, si
   }
 }
 
+/** Draws the Void logo in gold, centred on (cx, cy); the cut-out swirl shows the parchment. */
+async function drawGoldLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number) {
+  const logo = new Image()
+  logo.src = '/Void_Logo.svg'
+  try {
+    await logo.decode()
+  } catch (error) {
+    console.warn('Void logo failed to load for the share image', error)
+    return
+  }
+  const size = radius * 2
+  const tint = document.createElement('canvas')
+  tint.width = tint.height = size
+  const t = tint.getContext('2d')
+  if (!t) return
+  t.drawImage(logo, 0, 0, size, size)
+  t.globalCompositeOperation = 'source-in'
+  const gold = t.createLinearGradient(0, 0, size, size)
+  gold.addColorStop(0, '#fff3b0')
+  gold.addColorStop(0.35, '#f5d76e')
+  gold.addColorStop(0.65, '#d4af37')
+  gold.addColorStop(1, '#8a6a12')
+  t.fillStyle = gold
+  t.fillRect(0, 0, size, size)
+  ctx.save()
+  ctx.shadowColor = 'rgba(138, 106, 18, 0.5)'
+  ctx.shadowBlur = 20
+  ctx.shadowOffsetY = 4
+  ctx.drawImage(tint, cx - radius, cy - radius)
+  ctx.restore()
+}
+
 /** Draws the shareable summary card (no DOM capture, so it is identical on every device). */
 export async function renderShareCard(data: ShareCardData, fonts: { display: string; body: string }) {
   // A font that fails to download must not block the card; canvas falls back to the next family in the stack.
@@ -101,29 +133,31 @@ export async function renderShareCard(data: ShareCardData, fonts: { display: str
   ctx.roundRect(px + 22, py + 22, pw - 44, ph - 44, 18)
   ctx.stroke()
 
+  await drawGoldLogo(ctx, W / 2, 225, 110)
+
   ctx.textAlign = 'center'
   ctx.fillStyle = '#8a6a12'
   ctx.font = `600 30px ${fonts.body}`
-  ctx.fillText('GUILD OF THE VOID', W / 2, 190)
+  ctx.fillText('GUILD OF THE VOID', W / 2, 395)
   ctx.fillStyle = INK
   const title = `Guild Report ${data.year}`
   fitFont(ctx, title, 700, 92, fonts.display, pw - 120)
-  ctx.fillText(title, W / 2, 300)
+  ctx.fillText(title, W / 2, 475)
   ctx.font = `400 44px ${fonts.body}`
-  ctx.fillText(data.playerName, W / 2, 370)
+  ctx.fillText(data.playerName, W / 2, 540)
 
   ctx.strokeStyle = GOLD
   ctx.lineWidth = 3
   ctx.beginPath()
-  ctx.moveTo(220, 415)
-  ctx.lineTo(W - 220, 415)
+  ctx.moveTo(220, 580)
+  ctx.lineTo(W - 220, 580)
   ctx.stroke()
 
   // Stat grid, two columns.
   const cols = 2
   const cellW = (pw - 160) / cols
-  const cellH = 175
-  const startY = 470
+  const cellH = 165
+  const startY = 640
   data.stats.forEach((stat, i) => {
     const cx = px + 80 + (i % cols) * cellW + cellW / 2
     const cy = startY + Math.floor(i / cols) * cellH
