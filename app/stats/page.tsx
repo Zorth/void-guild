@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@clerk/nextjs'
 import { cn, formatDisplayName, getCharacterWikiUrl } from '@/lib/utils'
 import { Id } from '@/convex/_generated/dataModel'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import CharacterDetailsDialog from '@/components/characters/CharacterDetailsDialog'
 
 export default function StatsPage() {
@@ -38,7 +39,10 @@ export default function StatsPage() {
 
     const sortedCharacters = useMemo(() => {
       if (!characters) return [];
-      return [...characters].sort((a, b) => b.lvl - a.lvl || b.xp - a.xp);
+      return characters
+        .map((c) => ({ ...c, xpGained: ((c.lvl - (c.system === 'DnD' ? 3 : 1)) * 1000) + c.xp }))
+        .filter((c) => c.xpGained > 0)
+        .sort((a, b) => b.xpGained - a.xpGained);
     }, [characters]);
 
     const gmStats = leaderboardStats?.gmLeaderboard;
@@ -61,7 +65,16 @@ export default function StatsPage() {
         <Card className="animate-in fade-in slide-in-from-bottom-full duration-700 fill-mode-both">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Swords /> Character Leaderboard
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="flex items-center gap-2 cursor-help">
+                    <Swords /> Character Leaderboard
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  Ordered by total XP gained, not level. Unplayed characters are hidden.
+                </TooltipContent>
+              </Tooltip>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -116,7 +129,7 @@ export default function StatsPage() {
                           )}
                         </div>
                       </div>
-                      <span className={cn("font-bold text-sm sm:text-base shrink-0 sm:ml-auto whitespace-nowrap", isUser && "text-purple-600 dark:text-purple-400")}>Lvl {char.lvl}</span>
+                      <span className={cn("font-bold text-sm sm:text-base shrink-0 sm:ml-auto whitespace-nowrap", isUser && "text-purple-600 dark:text-purple-400")}>Lvl {char.lvl} <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-normal">{char.xpGained.toLocaleString()} XP</span></span>
                     </li>
                   );
                 })}
