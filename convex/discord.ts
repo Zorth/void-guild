@@ -1124,7 +1124,7 @@ export const postQuestVote = action({
         }
         if (q.isDungeon && q.dungeonEntrances && q.dungeonEntrances.length > 0) {
           const entList = q.dungeonEntrances
-            .map((e: any) => `• **${e.name}**: Start Level ${e.startLevel}`)
+            .map((e: any) => `• **${e.name}**: Start Floor ${e.startLevel}`)
             .join("\n");
           fields.push({ name: "🚪 Dungeon Entrances", value: entList, inline: false });
         }

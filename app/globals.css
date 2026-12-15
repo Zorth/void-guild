@@ -253,7 +253,8 @@
 }
 
 .animate-page-in {
-  animation: page-in 0.2s ease-out forwards;
+  /* `backwards` (not `forwards`): a retained transform/filter would make this wrapper the containing block for every `position: fixed` descendant. */
+  animation: page-in 0.2s ease-out backwards;
 }
 
 .rainbow-text {

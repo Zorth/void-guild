@@ -26,6 +26,8 @@ export const getQuestLevelStr = (q: any, compact = false): string => {
   if (pf !== undefined && dnd !== undefined) base = `Lvl PF:${pf}/DnD:${dnd}`;
   else if (pf !== undefined) base = `Lvl PF:${pf}`;
   else if (dnd !== undefined) base = `Lvl DnD:${dnd}`;
+  // Several entrances: each has its own level, so the quest level is "V" (varies).
+  if (q.isDungeon && (q.dungeonEntrances?.length ?? 0) > 1) base = "Lvl V";
 
   if (q.isDungeon) {
     const showTotal = Boolean(q.showTotalDungeonLevels);
@@ -38,7 +40,7 @@ export const getQuestLevelStr = (q: any, compact = false): string => {
     } else {
       let entStr = "";
       if (entrances.length > 1) {
-        entStr = ` • Entrances: ${entrances.map((e: any) => `Lvl ${e.startLevel}`).join(", ")}`;
+        entStr = ` • Entrances: ${entrances.map((e: any) => `Floor ${e.startLevel}`).join(", ")}`;
       }
       base += showTotal
         ? ` 🏰 Dungeon (${remaining} session${remaining === 1 ? '' : 's'} left${entStr})`

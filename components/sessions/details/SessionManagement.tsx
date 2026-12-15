@@ -291,7 +291,7 @@ export default function SessionManagement({
                                                                     : "bg-muted/40 border-border/30 text-muted-foreground"
                                                             )}
                                                         >
-                                                            {ent.name}: Lvl {ent.startLevel}
+                                                            {ent.name}: Floor {ent.startLevel}
                                                         </span>
                                                     )
                                                 })}

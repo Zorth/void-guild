@@ -170,8 +170,8 @@ export function MapQuestsPanel({
                           <span 
                             className="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.2 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30"
                             title={showTotal 
-                              ? `Dungeon Quest: Level ${current}/${total} (${remaining} session${remaining === 1 ? '' : 's'} remaining)`
-                              : `Dungeon Quest: Level ${current}`
+                              ? `Dungeon Quest: Floor ${current}/${total} (${remaining} session${remaining === 1 ? '' : 's'} remaining)`
+                              : `Dungeon Quest: Floor ${current}`
                             }
                           >
                             <Castle className="h-2.5 w-2.5 text-orange-400" />

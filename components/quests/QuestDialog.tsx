@@ -18,6 +18,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
 import { Scroll, Sword, Trophy, User, Hash, Coins, Sparkles, Globe, EyeOff, Castle, Plus, Trash2, DoorOpen, Compass } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { createPortal } from 'react-dom'
+import DungeonFloorDiagram from '@/components/quests/DungeonFloorDiagram'
 
 interface QuestDialogProps {
   isOpen: boolean
@@ -80,6 +82,24 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const { isAdmin } = useAdminMode()
+  // Multiple entrances make the quest level "V": each entrance carries its own PF / D&D level instead.
+  const hasMultipleEntrances = isDungeon && dungeonEntrances.length > 1
+  const floorsRemaining = Math.max(0, totalDungeonLevels - currentDungeonLevel + 1)
+  const entranceFloorCounts = dungeonEntrances.reduce<Record<number, number>>((acc, e) => {
+    acc[e.startLevel] = (acc[e.startLevel] ?? 0) + 1
+    return acc
+  }, {})
+  const entranceError = !isDungeon || dungeonEntrances.length < 2
+    ? null
+    : dungeonEntrances.length > totalDungeonLevels
+      ? `A ${totalDungeonLevels}-floor dungeon can have at most ${totalDungeonLevels} entrances.`
+      : Object.values(entranceFloorCounts).some((n) => n > 1)
+        ? 'Two entrances start on the same floor.'
+        : dungeonEntrances.some((e) => e.startLevel < 1 || e.startLevel > totalDungeonLevels)
+          ? 'An entrance starts outside the dungeon floors.'
+          : dungeonEntrances.some((e) => !e.name.trim())
+            ? 'Every entrance needs a name.'
+            : null
   const createQuest = useMutation(api.quests.createQuest)
   const updateQuest = useMutation(api.quests.updateQuest)
 
@@ -126,7 +146,12 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
+    if (entranceError) {
+      toast.error(entranceError)
+      return
+    }
+
     setIsSubmitting(true)
 
     const tags = tagsString
@@ -159,7 +184,7 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
           totalDungeonLevels: isDungeon ? Math.max(1, totalDungeonLevels) : undefined,
           showTotalDungeonLevels: isDungeon ? showTotalDungeonLevels : undefined,
           currentDungeonLevel: isDungeon ? Math.max(1, currentDungeonLevel) : undefined,
-          dungeonEntrances: isDungeon && dungeonEntrances.length > 0 ? dungeonEntrances.filter(e => e.name.trim()) : undefined,
+          dungeonEntrances: isDungeon ? (dungeonEntrances.length > 1 ? dungeonEntrances : []) : undefined,
         })
         toast.success('Quest updated successfully!')
       } else {
@@ -180,7 +205,7 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
           totalDungeonLevels: isDungeon ? Math.max(1, totalDungeonLevels) : undefined,
           showTotalDungeonLevels: isDungeon ? showTotalDungeonLevels : undefined,
           currentDungeonLevel: isDungeon ? Math.max(1, currentDungeonLevel) : undefined,
-          dungeonEntrances: isDungeon && dungeonEntrances.length > 0 ? dungeonEntrances.filter(e => e.name.trim()) : undefined,
+          dungeonEntrances: isDungeon ? (dungeonEntrances.length > 1 ? dungeonEntrances : []) : undefined,
         })
         toast.success('Quest created successfully!')
       }
@@ -297,7 +322,7 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
               />
               <label htmlFor="isDungeonQuest" className="text-xs font-semibold text-foreground cursor-pointer flex items-center gap-1.5 select-none">
                 <Castle className="h-3.5 w-3.5 text-orange-400 shrink-0" />
-                <span>Dungeon Quest (Multi-level quest that increments level each session)</span>
+                <span>Dungeon Quest (multi-floor quest: one session per floor)</span>
               </label>
             </div>
 
@@ -306,41 +331,45 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
                 <div className="pt-2 border-t border-orange-500/20 grid grid-cols-2 gap-3 text-xs">
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-orange-200">
-                      Total Dungeon Levels
+                      Total Floors
                     </label>
                     <Input
                       type="number"
                       min={1}
                       max={20}
                       value={totalDungeonLevels}
-                      onChange={(e) => setTotalDungeonLevels(Math.max(1, parseInt(e.target.value) || 1))}
+                      onChange={(e) => {
+                        const total = Math.min(20, Math.max(1, parseInt(e.target.value) || 1))
+                        setTotalDungeonLevels(total)
+                        setCurrentDungeonLevel((cur) => Math.min(cur, total))
+                      }}
                       className="bg-muted/40 border-orange-500/30 text-xs h-8"
                     />
-                    <p className="text-[10px] text-muted-foreground">Total sessions/levels to finish</p>
+                    <p className="text-[10px] text-muted-foreground">Floors (sessions) to finish</p>
                   </div>
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-orange-200">
-                      Active Level / Floor
+                      Active Floor
                     </label>
                     <Input
                       type="number"
                       min={1}
                       max={totalDungeonLevels}
                       value={currentDungeonLevel}
-                      onChange={(e) => setCurrentDungeonLevel(Math.max(1, parseInt(e.target.value) || 1))}
+                      onChange={(e) => setCurrentDungeonLevel(Math.min(totalDungeonLevels, Math.max(1, parseInt(e.target.value) || 1)))}
                       className="bg-muted/40 border-orange-500/30 text-xs h-8"
                     />
                     <p className="text-[10px] text-muted-foreground">
-                      {Math.max(0, totalDungeonLevels - currentDungeonLevel + 1)} session(s) remaining
+                      {floorsRemaining} floor{floorsRemaining === 1 ? '' : 's'} remaining
                     </p>
                   </div>
                 </div>
 
-                {/* Show Total Levels to Players Toggle (World Owner or Admin) */}
+                {/* Show Total Floors to Players Toggle (World Owner or Admin) */}
                 <div className="pt-2 border-t border-orange-500/20 flex items-center justify-between gap-3 text-xs">
                   <div className="space-y-0.5">
                     <label htmlFor="showTotalDungeonLevels" className="text-[11px] font-bold text-orange-200 cursor-pointer flex items-center gap-1.5 select-none">
-                      <span>Show Total Levels & Remaining to Players</span>
+                      <span>Show Total Floors & Remaining to Players</span>
                     </label>
                     <p className="text-[10px] text-muted-foreground">
                       {showTotalDungeonLevels
@@ -363,112 +392,178 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-orange-200 flex items-center gap-1.5">
                       <DoorOpen className="h-3.5 w-3.5 text-orange-400" />
-                      Multiple Entrances / Starting Points
+                      Multiple Entrances / Starting Floors
                     </span>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       className="h-6 text-[10px] px-2 border-orange-500/40 text-orange-300 hover:bg-orange-500/20"
+                      disabled={dungeonEntrances.length >= totalDungeonLevels || (dungeonEntrances.length === 0 && totalDungeonLevels < 2)}
                       onClick={() => {
-                        setDungeonEntrances([
-                          ...dungeonEntrances,
-                          {
-                            name: `Entrance ${dungeonEntrances.length + 1}`,
-                            startLevel: Math.min(totalDungeonLevels, dungeonEntrances.length * 3 + 1),
-                          },
-                        ])
+                        const used = new Set(dungeonEntrances.map((e) => e.startLevel))
+                        const freeFloor = () => {
+                          for (let f = 1; f <= totalDungeonLevels; f++) if (!used.has(f)) { used.add(f); return f }
+                          return totalDungeonLevels
+                        }
+                        // A single entrance is just a plain dungeon, so the first click creates two.
+                        const toAdd = dungeonEntrances.length === 0 ? 2 : 1
+                        const added = Array.from({ length: toAdd }, (_, i) => ({
+                          name: `Entrance ${dungeonEntrances.length + i + 1}`,
+                          startLevel: freeFloor(),
+                          levelPF: levelPF ?? undefined,
+                          levelDnD: levelDnD ?? undefined,
+                        }))
+                        setDungeonEntrances([...dungeonEntrances, ...added])
                       }}
                     >
                       <Plus className="h-3 w-3 mr-1" /> Add Entrance
                     </Button>
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    Define shortcut checkpoints or alternate starting floors (e.g. Level 1 start vs Level 5 start).
+                    Each entrance is a different starting floor, effectively its own quest. Needs 2 or more, never more than the {totalDungeonLevels} floor{totalDungeonLevels === 1 ? '' : 's'}.
+                    With several entrances the quest level is <strong className="text-orange-300">V</strong> (varies): set the PF / D&D level per entrance instead.
                   </p>
 
                   {dungeonEntrances.length > 0 && (
                     <div className="space-y-1.5">
-                      {dungeonEntrances.map((entrance, index) => (
-                        <div key={index} className="flex items-center gap-2 p-1.5 rounded bg-muted/40 border border-orange-500/20 text-xs">
-                          <Input
-                            placeholder="Entrance name (e.g. Lower Mines)"
-                            value={entrance.name}
-                            onChange={(e) => {
-                              const updated = [...dungeonEntrances]
-                              updated[index].name = e.target.value
-                              setDungeonEntrances(updated)
-                            }}
-                            className="h-7 text-xs flex-1 bg-transparent"
-                          />
-                          <div className="flex items-center gap-1 shrink-0">
-                            <span className="text-[10px] text-muted-foreground font-semibold">Start Lvl:</span>
-                            <Input
-                              type="number"
-                              min={1}
-                              max={totalDungeonLevels}
-                              value={entrance.startLevel}
-                              onChange={(e) => {
-                                const updated = [...dungeonEntrances]
-                                updated[index].startLevel = Math.max(1, parseInt(e.target.value) || 1)
-                                setDungeonEntrances(updated)
-                              }}
-                              className="h-7 w-14 text-xs bg-transparent text-center font-bold"
-                            />
+                      {dungeonEntrances.map((entrance, index) => {
+                        const update = (patch: Partial<typeof entrance>) =>
+                          setDungeonEntrances(dungeonEntrances.map((e, i) => (i === index ? { ...e, ...patch } : e)))
+                        const numOrUndef = (raw: string) => (raw === '' ? undefined : Math.max(0, parseInt(raw) || 0))
+                        return (
+                          <div key={index} className="space-y-1.5 p-1.5 rounded bg-muted/40 border border-orange-500/20 text-xs">
+                            <div className="flex items-center gap-2">
+                              <Input
+                                placeholder="Entrance name (e.g. Lower Mines)"
+                                value={entrance.name}
+                                onChange={(e) => update({ name: e.target.value })}
+                                className="h-7 text-xs flex-1 bg-transparent"
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6 text-destructive hover:bg-destructive/10 shrink-0"
+                                onClick={() => setDungeonEntrances(dungeonEntrances.filter((_, i) => i !== index))}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2">
+                              <label className="space-y-0.5">
+                                <span className="text-[10px] text-muted-foreground font-semibold">Start floor</span>
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  max={totalDungeonLevels}
+                                  value={entrance.startLevel}
+                                  onChange={(e) => update({ startLevel: Math.max(1, parseInt(e.target.value) || 1) })}
+                                  className="h-7 text-xs bg-transparent text-center font-bold"
+                                />
+                              </label>
+                              <label className="space-y-0.5">
+                                <span className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
+                                  <img src="/PFVoid.svg" alt="PF" className="h-3 w-3" /> PF level
+                                </span>
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  max={20}
+                                  value={entrance.levelPF ?? ''}
+                                  onChange={(e) => update({ levelPF: numOrUndef(e.target.value) })}
+                                  placeholder="TBD"
+                                  className="h-7 text-xs bg-transparent text-center"
+                                />
+                              </label>
+                              <label className="space-y-0.5">
+                                <span className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
+                                  <img src="/DnDVoid.svg" alt="DnD" className="h-3 w-3" /> D&D level
+                                </span>
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  max={20}
+                                  value={entrance.levelDnD ?? ''}
+                                  onChange={(e) => update({ levelDnD: numOrUndef(e.target.value) })}
+                                  placeholder="TBD"
+                                  className="h-7 text-xs bg-transparent text-center"
+                                />
+                              </label>
+                            </div>
                           </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-6 w-6 text-destructive hover:bg-destructive/10 shrink-0"
-                            onClick={() => {
-                              setDungeonEntrances(dungeonEntrances.filter((_, i) => i !== index))
-                            }}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      ))}
+                        )
+                      })}
+                      {dungeonEntrances.length === 1 && (
+                        <p className="text-[10px] text-amber-300">A single entrance is just a normal dungeon: add a second one or remove it.</p>
+                      )}
+                      {entranceError && <p className="text-[10px] text-destructive">{entranceError}</p>}
                     </div>
                   )}
                 </div>
+
+                {/* Narrow screens: the diagram sits inline instead of floating beside the dialog */}
+                <DungeonFloorDiagram
+                  className="xl:hidden"
+                  totalFloors={totalDungeonLevels}
+                  currentFloor={currentDungeonLevel}
+                  entrances={dungeonEntrances}
+                  levelPF={levelPF}
+                  levelDnD={levelDnD}
+                />
               </>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-semibold flex items-center gap-2">
-                <img src="/PFVoid.svg" alt="PF" className="h-3.5 w-3.5" />
-                Pathfinder Level
-              </label>
-              <Input
-                type="number"
-                min={0}
-                max={20}
-                value={levelPF !== null ? levelPF : ''}
-                onChange={(e) => setLevelPF(e.target.value === '' ? null : parseInt(e.target.value))}
-                className="bg-muted/30"
-                placeholder="TBD"
-              />
+          {hasMultipleEntrances ? (
+            <div className="flex items-center gap-3 p-3 rounded-lg border border-orange-500/25 bg-muted/20">
+              <span className="flex h-9 w-9 items-center justify-center rounded-md bg-orange-500/20 text-lg font-black text-orange-300 shrink-0">V</span>
+              <div className="text-xs">
+                <p className="font-semibold text-foreground">Quest level varies by entrance</p>
+                <p className="text-[10px] text-muted-foreground">
+                  Each entrance has its own Pathfinder / D&D level above; sessions use the level of the active floor.
+                </p>
+              </div>
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-semibold flex items-center gap-2">
-                <img src="/DnDVoid.svg" alt="DnD" className="h-3.5 w-3.5" />
-                D&D Level
-              </label>
-              <Input
-                type="number"
-                min={0}
-                max={20}
-                value={levelDnD !== null ? levelDnD : ''}
-                onChange={(e) => setLevelDnD(e.target.value === '' ? null : parseInt(e.target.value))}
-                className="bg-muted/30"
-                placeholder="TBD"
-              />
-            </div>
-          </div>
-          <p className="text-[10px] text-muted-foreground -mt-2 italic">Leave empty for TBD.</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold flex items-center gap-2">
+                    <img src="/PFVoid.svg" alt="PF" className="h-3.5 w-3.5" />
+                    Pathfinder Level
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={20}
+                    value={levelPF !== null ? levelPF : ''}
+                    onChange={(e) => setLevelPF(e.target.value === '' ? null : parseInt(e.target.value))}
+                    className="bg-muted/30"
+                    placeholder="TBD"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold flex items-center gap-2">
+                    <img src="/DnDVoid.svg" alt="DnD" className="h-3.5 w-3.5" />
+                    D&D Level
+                  </label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={20}
+                    value={levelDnD !== null ? levelDnD : ''}
+                    onChange={(e) => setLevelDnD(e.target.value === '' ? null : parseInt(e.target.value))}
+                    className="bg-muted/30"
+                    placeholder="TBD"
+                  />
+                </div>
+              </div>
+              <p className="text-[10px] text-muted-foreground -mt-2 italic">
+                Leave empty for TBD.{isDungeon && ' For a dungeon this is the level at the active floor; it rises by 1 per floor.'}
+              </p>
+            </>
+          )}
 
           <div className="space-y-2">
             <label className="text-sm font-semibold flex items-center gap-2">
@@ -594,6 +689,19 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
           </DialogFooter>
         </form>
       </DialogContent>
+      {/* Wide screens: the layout floats beside the modal (portal, so it neither clips nor takes modal space) */}
+      {isOpen && isDungeon && typeof document !== 'undefined' && createPortal(
+        <div className="hidden xl:block fixed top-1/2 -translate-y-1/2 left-[calc(50%+250px+1rem)] w-60 z-[60] pointer-events-none">
+          <DungeonFloorDiagram
+            totalFloors={totalDungeonLevels}
+            currentFloor={currentDungeonLevel}
+            entrances={dungeonEntrances}
+            levelPF={levelPF}
+            levelDnD={levelDnD}
+          />
+        </div>,
+        document.body,
+      )}
     </Dialog>
   )
 }

@@ -4,6 +4,7 @@ import { isAdmin } from './roles'
 import { adjustCharacterMoney, parseGpAmount } from './moneyHelpers'
 import { syncActiveSessionsForQuestChange } from './questSyncHelpers'
 import { deletePinsForQuest } from './maps'
+import { normalizeDungeonEntrances, levelsAtFloor, hasMultipleEntrances } from './dungeonHelpers'
 export const createQuest = mutation({
   args: {
     name: v.string(),
@@ -129,15 +130,10 @@ export const createQuest = mutation({
     const isDungeon = Boolean(args.isDungeon)
     const totalDungeonLevels = isDungeon ? Math.max(1, Math.round(args.totalDungeonLevels || 1)) : undefined
     const showTotalDungeonLevels = isDungeon ? Boolean(args.showTotalDungeonLevels) : undefined
-    const currentDungeonLevel = isDungeon ? Math.max(1, Math.round(args.currentDungeonLevel || 1)) : undefined
-    const dungeonEntrances = isDungeon && args.dungeonEntrances && args.dungeonEntrances.length > 0
-      ? args.dungeonEntrances.map(e => ({
-          name: e.name.trim(),
-          startLevel: Math.max(1, Math.round(e.startLevel)),
-          levelPF: e.levelPF !== undefined ? Math.max(1, Math.round(e.levelPF)) : undefined,
-          levelDnD: e.levelDnD !== undefined ? Math.max(1, Math.round(e.levelDnD)) : undefined,
-        }))
-      : undefined
+    const currentDungeonLevel = isDungeon ? Math.min(totalDungeonLevels!, Math.max(1, Math.round(args.currentDungeonLevel || 1))) : undefined
+    const dungeonEntrances = isDungeon ? normalizeDungeonEntrances(args.dungeonEntrances, totalDungeonLevels!) : undefined
+    // Multiple entrances: the quest level is derived from the active floor's entrance, never set independently.
+    const entranceLevels = dungeonEntrances ? levelsAtFloor(dungeonEntrances, currentDungeonLevel!) : undefined
 
     const questId = await ctx.db.insert('quests', {
       ...otherFields,
@@ -145,8 +141,8 @@ export const createQuest = mutation({
       rewardType: args.rewardType || 'party',
       rewardMoneyGP: roundedMoneyGP,
       rewardOther: args.rewardOther?.trim(),
-      levelPF: levelPF === null ? undefined : levelPF,
-      levelDnD: levelDnD === null ? undefined : levelDnD,
+      levelPF: entranceLevels ? entranceLevels.levelPF : (levelPF === null ? undefined : levelPF),
+      levelDnD: entranceLevels ? entranceLevels.levelDnD : (levelDnD === null ? undefined : levelDnD),
       isDungeon,
       isExpedition: Boolean(args.isExpedition),
       totalDungeonLevels,
@@ -319,21 +315,28 @@ export const updateQuest = mutation({
       ? (args.showTotalDungeonLevels !== undefined ? Boolean(args.showTotalDungeonLevels) : Boolean(quest.showTotalDungeonLevels))
       : undefined
     const effectiveCurrentDungeonLevel = effectiveIsDungeon
-      ? (args.currentDungeonLevel !== undefined ? Math.max(1, Math.round(args.currentDungeonLevel)) : (quest.currentDungeonLevel || 1))
+      ? Math.min(
+          effectiveTotalDungeonLevels!,
+          args.currentDungeonLevel !== undefined ? Math.max(1, Math.round(args.currentDungeonLevel)) : (quest.currentDungeonLevel || 1),
+        )
       : undefined
 
     const effectiveDungeonEntrances = effectiveIsDungeon
-      ? (args.dungeonEntrances !== undefined
-          ? (args.dungeonEntrances.length > 0
-              ? args.dungeonEntrances.map(e => ({
-                  name: e.name.trim(),
-                  startLevel: Math.max(1, Math.round(e.startLevel)),
-                  levelPF: e.levelPF !== undefined ? Math.max(1, Math.round(e.levelPF)) : undefined,
-                  levelDnD: e.levelDnD !== undefined ? Math.max(1, Math.round(e.levelDnD)) : undefined,
-                }))
-              : undefined)
-          : quest.dungeonEntrances)
+      ? normalizeDungeonEntrances(
+          args.dungeonEntrances !== undefined ? args.dungeonEntrances : quest.dungeonEntrances,
+          effectiveTotalDungeonLevels!,
+        )
       : undefined
+    // Multiple entrances: the quest level is derived from the active floor's entrance, never set independently.
+    const entranceLevels = effectiveDungeonEntrances
+      ? levelsAtFloor(effectiveDungeonEntrances, effectiveCurrentDungeonLevel!)
+      : undefined
+    const nextLevelPF = entranceLevels
+      ? entranceLevels.levelPF
+      : (args.levelPF === null ? undefined : (args.levelPF !== undefined ? args.levelPF : quest.levelPF))
+    const nextLevelDnD = entranceLevels
+      ? entranceLevels.levelDnD
+      : (args.levelDnD === null ? undefined : (args.levelDnD !== undefined ? args.levelDnD : quest.levelDnD))
 
     await ctx.db.patch(args.questId, {
       name: args.name,
@@ -346,9 +349,9 @@ export const updateQuest = mutation({
       rewardOther,
       tags: args.tags,
       characterId: targetCharacterId,
-      levelPF: args.levelPF === null ? undefined : (args.levelPF !== undefined ? args.levelPF : quest.levelPF),
-      levelDnD: args.levelDnD === null ? undefined : (args.levelDnD !== undefined ? args.levelDnD : quest.levelDnD),
-      level: args.levelPF === null ? undefined : (args.levelPF !== undefined ? args.levelPF : quest.level),
+      levelPF: nextLevelPF,
+      levelDnD: nextLevelDnD,
+      level: entranceLevels ? entranceLevels.levelPF : (args.levelPF === null ? undefined : (args.levelPF !== undefined ? args.levelPF : quest.level)),
       characterRank,
       isSponsored,
       sponsoredAmount,
@@ -628,21 +631,24 @@ export const setDungeonLevel = mutation({
       throw new Error('Only the quest owner, world owner, or an admin can change the active dungeon entrance level.')
     }
 
-    const targetDungeonLevel = Math.max(1, Math.round(args.level))
-    // Calculate new quest levels
-    // If explicit levelPF or levelDnD are provided, use them; otherwise adjust relatively or assign target
+    const targetDungeonLevel = Math.min(quest.totalDungeonLevels || 1, Math.max(1, Math.round(args.level)))
     const currentFloor = quest.currentDungeonLevel || 1
     const delta = targetDungeonLevel - currentFloor
 
-    const newLevelPF = args.levelPF !== undefined
-      ? args.levelPF
-      : (quest.levelPF !== undefined ? Math.max(1, quest.levelPF + delta) : targetDungeonLevel)
+    // Multiple entrances: levels come from the entrance layout. Otherwise shift the quest's own level by the floor change.
+    const entranceLevels = hasMultipleEntrances(quest.dungeonEntrances)
+      ? levelsAtFloor(quest.dungeonEntrances!, targetDungeonLevel)
+      : undefined
 
-    const newLevelDnD = args.levelDnD !== undefined
-      ? args.levelDnD
-      : (quest.levelDnD !== undefined ? Math.max(1, quest.levelDnD + delta) : targetDungeonLevel)
+    const newLevelPF = entranceLevels
+      ? entranceLevels.levelPF
+      : (quest.levelPF !== undefined ? Math.max(0, quest.levelPF + delta) : undefined)
 
-    const newLevelLegacy = quest.level !== undefined ? Math.max(1, quest.level + delta) : (newLevelPF ?? newLevelDnD)
+    const newLevelDnD = entranceLevels
+      ? entranceLevels.levelDnD
+      : (quest.levelDnD !== undefined ? Math.max(0, quest.levelDnD + delta) : undefined)
+
+    const newLevelLegacy = newLevelPF ?? newLevelDnD
 
     await ctx.db.patch(args.questId, {
       currentDungeonLevel: targetDungeonLevel,

@@ -142,7 +142,7 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
   const handleToggleShowTotalDungeonLevels = async (questId: Id<'quests'>, currentShow: boolean) => {
     try {
       await toggleShowTotalDungeonLevels({ questId })
-      toast.success(currentShow ? 'Total dungeon levels now hidden from players' : 'Total dungeon levels now shown to players')
+      toast.success(currentShow ? 'Total dungeon floors now hidden from players' : 'Total dungeon floors now shown to players')
     } catch (error: any) {
       toast.error(error.message || 'Failed to toggle dungeon floor visibility')
     }
@@ -454,7 +454,7 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
                                 quest.showTotalDungeonLevels ? "text-orange-400 hover:text-orange-300 hover:bg-orange-500/10" : "text-muted-foreground hover:text-foreground"
                               )} 
                               onClick={() => handleToggleShowTotalDungeonLevels(quest._id, Boolean(quest.showTotalDungeonLevels))}
-                              title={quest.showTotalDungeonLevels ? "Hide total dungeon levels from players" : "Show total dungeon levels to players"}
+                              title={quest.showTotalDungeonLevels ? "Hide total dungeon floors from players" : "Show total dungeon floors to players"}
                             >
                               <Castle className="h-3 w-3" />
                             </Button>
@@ -493,8 +493,11 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
                           isSidebar ? "h-6 w-6 text-[10px]" : "h-7 w-7 text-xs"
                       )}
                       style={getDualLevelBadgeStyle(levelPF, levelDnD)}
+                      title={quest.isDungeon && (quest.dungeonEntrances?.length ?? 0) > 1 ? 'Level varies by entrance' : undefined}
                   >
-                    {(levelPF ?? levelDnD ?? 0) > 0 ? (levelPF ?? levelDnD) : '?'}
+                    {quest.isDungeon && (quest.dungeonEntrances?.length ?? 0) > 1
+                      ? 'V'
+                      : (levelPF ?? levelDnD ?? 0) > 0 ? (levelPF ?? levelDnD) : '?'}
                   </div>
                   <div className="min-w-0 flex-1">
                       <h4 className={cn("font-bold text-foreground leading-snug", isSidebar ? "text-xs" : "text-sm")}>
@@ -526,7 +529,7 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
                               const hasMultiple = entrances.length > 1
                               const showTotal = Boolean(quest.showTotalDungeonLevels || isWorldOwner)
                               const entranceSummary = hasMultiple 
-                                ? ` • Entrances: ${entrances.map((e: any) => `Lvl ${e.startLevel}`).join(', ')}` 
+                                ? ` • Entrances: ${entrances.map((e: any) => `Floor ${e.startLevel}`).join(', ')}` 
                                 : ''
                               const title = showTotal
                                 ? `Dungeon Quest: Floor ${current}/${total} (${remaining} session${remaining === 1 ? '' : 's'} remaining)${entranceSummary}`
@@ -605,9 +608,9 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
                                                   ? "bg-orange-500/25 border-orange-500/60 text-orange-200 font-bold"
                                                   : "bg-muted/30 border-border/30 text-muted-foreground"
                                           )}
-                                          title={`${ent.name} (Start Level ${ent.startLevel})`}
+                                          title={`${ent.name} (Start Floor ${ent.startLevel})`}
                                       >
-                                          {ent.name}: Lvl {ent.startLevel}
+                                          {ent.name}: Floor {ent.startLevel}
                                       </span>
                                   )
                               })}
@@ -734,7 +737,7 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
                                                                             levelPF: ent.levelPF,
                                                                             levelDnD: ent.levelDnD,
                                                                         })
-                                                                        toast.success(`Dungeon set to ${ent.name} (Start Level ${ent.startLevel})`)
+                                                                        toast.success(`Dungeon set to ${ent.name} (Start Floor ${ent.startLevel})`)
                                                                     } catch (err: any) {
                                                                         toast.error(err.message || 'Failed to switch entrance')
                                                                     }
@@ -754,7 +757,7 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
                                                                     "px-1 rounded text-[9px] font-bold",
                                                                     isSelected ? "bg-white/20 text-white" : "bg-orange-500/20 text-orange-300"
                                                                 )}>
-                                                                    Lvl {ent.startLevel}
+                                                                    Floor {ent.startLevel}
                                                                 </span>
                                                             </button>
                                                         )

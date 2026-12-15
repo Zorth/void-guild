@@ -1179,7 +1179,7 @@ export default function SessionClient() {
                                                                         levelPF: ent.levelPF,
                                                                         levelDnD: ent.levelDnD,
                                                                     })
-                                                                    toast.success(`Dungeon active entrance set to ${ent.name} (Lvl ${ent.startLevel})`)
+                                                                    toast.success(`Dungeon active entrance set to ${ent.name} (Floor ${ent.startLevel})`)
                                                                 } catch (err: any) {
                                                                     toast.error(err.message || 'Failed to switch entrance')
                                                                 }
@@ -1199,7 +1199,7 @@ export default function SessionClient() {
                                                                 "px-1 rounded text-[9px] font-bold",
                                                                 isSelected ? "bg-white/20 text-white" : "bg-orange-500/20 text-orange-300"
                                                             )}>
-                                                                Lvl {ent.startLevel}
+                                                                Floor {ent.startLevel}
                                                             </span>
                                                         </button>
                                                     )
