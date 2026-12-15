@@ -20,6 +20,7 @@ import { Scroll, Sword, Trophy, User, Hash, Coins, Sparkles, Globe, EyeOff, Cast
 import { cn } from '@/lib/utils'
 import { createPortal } from 'react-dom'
 import DungeonFloorDiagram from '@/components/quests/DungeonFloorDiagram'
+import { HelpHint } from '@/components/ui/help-hint'
 
 interface QuestDialogProps {
   isOpen: boolean
@@ -330,8 +331,9 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
               <>
                 <div className="pt-2 border-t border-orange-500/20 grid grid-cols-2 gap-3 text-xs">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-orange-200">
+                    <label className="text-[11px] font-bold text-orange-200 flex items-center gap-1">
                       Total Floors
+                      <HelpHint>The number of floors (one session each) needed to finish the dungeon.</HelpHint>
                     </label>
                     <Input
                       type="number"
@@ -345,11 +347,11 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
                       }}
                       className="bg-muted/40 border-orange-500/30 text-xs h-8"
                     />
-                    <p className="text-[10px] text-muted-foreground">Floors (sessions) to finish</p>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-orange-200">
+                    <label className="text-[11px] font-bold text-orange-200 flex items-center gap-1">
                       Active Floor
+                      <HelpHint>The floor the next session is played on. It moves up one floor each time a session finishes.</HelpHint>
                     </label>
                     <Input
                       type="number"
@@ -367,15 +369,15 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
 
                 {/* Show Total Floors to Players Toggle (World Owner or Admin) */}
                 <div className="pt-2 border-t border-orange-500/20 flex items-center justify-between gap-3 text-xs">
-                  <div className="space-y-0.5">
-                    <label htmlFor="showTotalDungeonLevels" className="text-[11px] font-bold text-orange-200 cursor-pointer flex items-center gap-1.5 select-none">
-                      <span>Show Total Floors & Remaining to Players</span>
+                  <div className="flex items-center gap-1.5">
+                    <label htmlFor="showTotalDungeonLevels" className="text-[11px] font-bold text-orange-200 cursor-pointer select-none">
+                      Show Total Floors & Remaining to Players
                     </label>
-                    <p className="text-[10px] text-muted-foreground">
+                    <HelpHint>
                       {showTotalDungeonLevels
                         ? "Visible to all players (e.g. 'Floor 1/3 (3 left)')."
-                        : "Hidden from players by default (players see only 'Floor 1' and 'Dungeon' badge)."}
-                    </p>
+                        : "Hidden from players by default: they only see 'Floor 1' and the 'Dungeon' badge."}
+                    </HelpHint>
                   </div>
                   <input
                     type="checkbox"
@@ -393,6 +395,10 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
                     <span className="text-[11px] font-bold text-orange-200 flex items-center gap-1.5">
                       <DoorOpen className="h-3.5 w-3.5 text-orange-400" />
                       Multiple Entrances / Starting Floors
+                      <HelpHint>
+                        Each entrance is a different starting floor, effectively its own quest. You need 2 or more, never more than the {totalDungeonLevels} floor{totalDungeonLevels === 1 ? '' : 's'}.
+                        With several entrances the quest level is <strong className="text-orange-300">V</strong> (varies): set the PF / D&D level per entrance instead.
+                      </HelpHint>
                     </span>
                     <Button
                       type="button"
@@ -420,10 +426,6 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
                       <Plus className="h-3 w-3 mr-1" /> Add Entrance
                     </Button>
                   </div>
-                  <p className="text-[10px] text-muted-foreground">
-                    Each entrance is a different starting floor, effectively its own quest. Needs 2 or more, never more than the {totalDungeonLevels} floor{totalDungeonLevels === 1 ? '' : 's'}.
-                    With several entrances the quest level is <strong className="text-orange-300">V</strong> (varies): set the PF / D&D level per entrance instead.
-                  </p>
 
                   {dungeonEntrances.length > 0 && (
                     <div className="space-y-1.5">
@@ -519,9 +521,9 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
             <div className="flex items-center gap-3 p-3 rounded-lg border border-orange-500/25 bg-muted/20">
               <span className="flex h-9 w-9 items-center justify-center rounded-md bg-orange-500/20 text-lg font-black text-orange-300 shrink-0">V</span>
               <div className="text-xs">
-                <p className="font-semibold text-foreground">Quest level varies by entrance</p>
-                <p className="text-[10px] text-muted-foreground">
-                  Each entrance has its own Pathfinder / D&D level above; sessions use the level of the active floor.
+                <p className="font-semibold text-foreground flex items-center gap-1">
+                  Quest level varies by entrance
+                  <HelpHint>Each entrance has its own Pathfinder / D&D level above; sessions use the level of the active floor.</HelpHint>
                 </p>
               </div>
             </div>
@@ -559,8 +561,11 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
                   />
                 </div>
               </div>
-              <p className="text-[10px] text-muted-foreground -mt-2 italic">
-                Leave empty for TBD.{isDungeon && ' For a dungeon this is the level at the active floor; it rises by 1 per floor.'}
+              <p className="text-[10px] text-muted-foreground -mt-2 italic flex items-center gap-1">
+                Leave empty for TBD.
+                {isDungeon && (
+                  <HelpHint>For a dungeon this is the level at the active floor; it rises by 1 per floor.</HelpHint>
+                )}
               </p>
             </>
           )}
@@ -631,6 +636,7 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
                 <label className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
                   <Coins className="h-3.5 w-3.5 text-amber-400" />
                   Money ({rewardType === 'per_person' ? 'GP / person' : 'GP party total'})
+                  <HelpHint>Gold Pieces (up to 2 decimals).</HelpHint>
                 </label>
                 <div className="relative">
                   <Input
@@ -646,15 +652,13 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
                     GP
                   </span>
                 </div>
-                <p className="text-[10px] text-muted-foreground italic">
-                  Gold Pieces (up to 2 decimals).
-                </p>
               </div>
 
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
                   <Sparkles className="h-3.5 w-3.5 text-purple-400" />
                   Other Loot / Special Item
+                  <HelpHint>Found loot, magic item, or renown.</HelpHint>
                 </label>
                 <Input
                   value={rewardOther}
@@ -662,9 +666,6 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
                   placeholder="e.g. +1 Weapon, Special Item"
                   className="bg-muted/30 border-border/40 text-xs"
                 />
-                <p className="text-[10px] text-muted-foreground italic">
-                  Found loot, magic item, or renown.
-                </p>
               </div>
             </div>
           </div>

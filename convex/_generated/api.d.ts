@@ -22,6 +22,7 @@ import type * as deathroll from "../deathroll.js";
 import type * as discord from "../discord.js";
 import type * as discordHelpers from "../discordHelpers.js";
 import type * as discordInteractions from "../discordInteractions.js";
+import type * as dungeonHelpers from "../dungeonHelpers.js";
 import type * as external_api from "../external_api.js";
 import type * as guildReport from "../guildReport.js";
 import type * as http from "../http.js";
@@ -63,6 +64,7 @@ declare const fullApi: ApiFromModules<{
   discord: typeof discord;
   discordHelpers: typeof discordHelpers;
   discordInteractions: typeof discordInteractions;
+  dungeonHelpers: typeof dungeonHelpers;
   external_api: typeof external_api;
   guildReport: typeof guildReport;
   http: typeof http;

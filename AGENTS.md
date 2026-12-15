@@ -88,6 +88,15 @@ All backend code in `convex/` must strictly adhere to the following platform res
 
 <!-- BEGIN:nextjs-agent-rules -->
 
+## 10. Dungeon Quests
+
+* **Floor vs. level**: never mix them. A *floor* is a step of the dungeon (one session each); a *level* is the PF / D&D character level of the content. User-facing text says "Floor" for floors and "Level" only for PF / D&D levels. The stored fields keep their legacy names but always mean floors: `totalDungeonLevels` (total floors), `currentDungeonLevel` (active floor, 1-based), `dungeonEntrances[].startLevel` (start floor).
+* **Entrances** (`dungeonEntrances`) are alternate starting floors, effectively separate quests. 2+ are required (a single entrance is dropped), never more than the total floors, each with a unique start floor in `1..total` and a name. Rules and the level math live in `convex/dungeonHelpers.ts` (`normalizeDungeonEntrances`, `levelsAtFloor`); `quests.createQuest`/`updateQuest` and `external_api.createQuest`/`updateQuest` all use them.
+* **Quest level "V"**: with 2+ entrances the quest has no level of its own; each entrance carries `levelPF` / `levelDnD` at its start floor. The stored quest `levelPF`/`levelDnD` are derived from the active floor (entrance level + 1 per floor), so XP/filters keep working. The UI and Discord show "V" instead of a number. These rules apply only when `isDungeon` is true.
+* **Cleared entrances are hidden**: `availableEntrances(entrances, currentFloor)` keeps entrances whose start floor is at or below the active floor's depth (`startLevel >= currentDungeonLevel`). It is derived, nothing is stored, so lowering the active floor brings them back. Use it for every entrance list, badge, picker and Discord embed, and for the "V" check. The quest edit dialog shows all entrances.
+* **Quest edit modal** (`components/quests/QuestDialog.tsx`): help text lives in `HelpHint` (?) popovers (`components/ui/help-hint.tsx`, hover or tap). `DungeonFloorDiagram.tsx` draws the floor layout, floating beside the modal at `xl` and inline below that.
+* **Discord bot**: `getQuestLevelStr` is duplicated in `discord-bot/src/voidguild/discordHelpers.ts` (with a local `availableEntrances`). Keep both copies in sync and redeploy the bot; it is not run from this repo.
+
 ## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.

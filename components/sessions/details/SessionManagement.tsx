@@ -31,6 +31,7 @@ import { api } from '@/convex/_generated/api'
 import { useAction } from 'convex/react'
 import { toast } from 'sonner'
 import { useState, useMemo } from 'react'
+import { availableEntrances } from '@/convex/dungeonHelpers'
 
 interface SessionManagementProps {
   session: any // Using any for simplicity as it includes combined GM data
@@ -225,7 +226,7 @@ export default function SessionManagement({
                                                 const total = quest.totalDungeonLevels || 1
                                                 const current = quest.currentDungeonLevel || 1
                                                 const remaining = Math.max(0, total - current + 1)
-                                                const entrances = (quest as any).dungeonEntrances || []
+                                                const entrances = availableEntrances((quest as any).dungeonEntrances, current)
                                                 const hasMultiple = entrances.length > 1
                                                 const showTotal = Boolean((quest as any).showTotalDungeonLevels)
                                                 return (
@@ -274,12 +275,12 @@ export default function SessionManagement({
                                                 </span>
                                             )}
                                         </div>
-                                        {quest.isDungeon && (quest as any).dungeonEntrances && (quest as any).dungeonEntrances.length > 0 && (
+                                        {quest.isDungeon && availableEntrances((quest as any).dungeonEntrances, quest.currentDungeonLevel).length > 0 && (
                                             <div className="flex flex-wrap items-center gap-1 text-[9px] text-orange-300">
                                                 <span className="font-semibold flex items-center gap-0.5">
                                                     <DoorOpen className="h-2.5 w-2.5" /> Entrances:
                                                 </span>
-                                                {(quest as any).dungeonEntrances.map((ent: any, idx: number) => {
+                                                {availableEntrances((quest as any).dungeonEntrances, quest.currentDungeonLevel).map((ent: any, idx: number) => {
                                                     const isActive = (quest.currentDungeonLevel || 1) === ent.startLevel
                                                     return (
                                                         <span

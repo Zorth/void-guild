@@ -53,6 +53,7 @@ import ToolSidebar from '@/components/sessions/ToolSidebar'
 import VoidmasterLeftSidebar from '@/components/sessions/VoidmasterLeftSidebar'
 import ReputationSystem from '@/components/world/ReputationSystem'
 import VoidObjectiveContributeModal from '@/components/sessions/details/VoidObjectiveContributeModal'
+import { availableEntrances } from '@/convex/dungeonHelpers'
 
 interface SessionWithGM extends Doc<'sessions'> {
   isExpeditionEffective?: boolean
@@ -1148,7 +1149,7 @@ export default function SessionClient() {
                                             ))}
                                         </div>
                                     )}
-                                    {q.isDungeon && (q as any).dungeonEntrances && (q as any).dungeonEntrances.length > 0 && (
+                                    {q.isDungeon && availableEntrances((q as any).dungeonEntrances, (q as any).currentDungeonLevel).length > 0 && (
                                         <div className="p-2 rounded bg-orange-500/5 border border-orange-500/20 space-y-1.5 text-xs">
                                             <div className="flex items-center justify-between text-[11px] font-bold text-orange-300">
                                                 <span className="flex items-center gap-1.5">
@@ -1162,7 +1163,7 @@ export default function SessionClient() {
                                                 )}
                                             </div>
                                             <div className="flex flex-wrap gap-1.5">
-                                                {(q as any).dungeonEntrances.map((ent: any, idx: number) => {
+                                                {availableEntrances((q as any).dungeonEntrances, (q as any).currentDungeonLevel).map((ent: any, idx: number) => {
                                                     const isSelected = (q as any).currentDungeonLevel === ent.startLevel
                                                     return (
                                                         <button

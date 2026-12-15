@@ -7,6 +7,7 @@ import { parseGpAmount } from './moneyHelpers'
 import { calculateVoidReward } from './voidObjectives'
 import { deletePinsForQuest } from './maps'
 import { computeLootShares } from './lootDistribution'
+import { normalizeDungeonEntrances, levelsAtFloor } from './dungeonHelpers'
 
 async function validateKey(ctx: any, apiKey?: string) {
     if (!apiKey || apiKey.trim() === "") {
@@ -547,8 +548,24 @@ export const createQuest = mutation({
 
         const { apiKey, worldId, characterId, ...questData } = args
 
+        // Same dungeon rules as the app: valid entrances, and quest level "V" (derived) with several entrances.
+        let dungeonFields: Record<string, unknown> = {}
+        if (questData.isDungeon) {
+            const total = Math.max(1, Math.round(questData.totalDungeonLevels ?? 1))
+            const current = Math.min(total, Math.max(1, Math.round(questData.currentDungeonLevel ?? 1)))
+            const entrances = normalizeDungeonEntrances(questData.dungeonEntrances, total)
+            const derived = entrances ? levelsAtFloor(entrances, current) : undefined
+            dungeonFields = {
+                totalDungeonLevels: total,
+                currentDungeonLevel: current,
+                dungeonEntrances: entrances,
+                ...(derived ?? {}),
+            }
+        }
+
         return await ctx.db.insert('quests', {
             ...questData,
+            ...dungeonFields,
             reward: finalReward,
             rewardMoneyGP: roundedMoneyGP,
             worldId: wId,
@@ -630,8 +647,24 @@ export const updateQuest = mutation({
         }
 
         const { apiKey, questId, ...patch } = args
+
+        // Same dungeon rules as the app: valid entrances, and quest level "V" (derived) with several entrances.
+        let dungeonFields: Record<string, unknown> = {}
+        if ((patch.isDungeon ?? quest.isDungeon) && (patch.totalDungeonLevels !== undefined || patch.currentDungeonLevel !== undefined || patch.dungeonEntrances !== undefined)) {
+            const total = Math.max(1, Math.round(patch.totalDungeonLevels ?? quest.totalDungeonLevels ?? 1))
+            const current = Math.min(total, Math.max(1, Math.round(patch.currentDungeonLevel ?? quest.currentDungeonLevel ?? 1)))
+            const entrances = normalizeDungeonEntrances(patch.dungeonEntrances ?? quest.dungeonEntrances, total)
+            const derived = entrances ? levelsAtFloor(entrances, current) : undefined
+            dungeonFields = {
+                totalDungeonLevels: total,
+                currentDungeonLevel: current,
+                dungeonEntrances: entrances,
+                ...(derived ?? {}),
+            }
+        }
         await ctx.db.patch(qId, {
             ...patch,
+            ...dungeonFields,
             ...(args.rewardMoneyGP !== undefined ? { rewardMoneyGP: roundedMoneyGP } : {}),
             ...(args.rewardMoneyGP !== undefined || args.rewardOther !== undefined ? { reward: finalReward } : {}),
         })

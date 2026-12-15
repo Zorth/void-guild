@@ -1,3 +1,5 @@
+import { availableEntrances } from "./dungeonHelpers";
+
 export const DISCORD_API_BASE = "https://discord.com/api/v10";
 export const DISCORD_PP_EMOJI = "<a:PP:1560443992020353084>";
 export const DISCORD_GP_EMOJI = "<a:GP:1560328903397212190>";
@@ -27,14 +29,14 @@ export const getQuestLevelStr = (q: any, compact = false): string => {
   else if (pf !== undefined) base = `Lvl PF:${pf}`;
   else if (dnd !== undefined) base = `Lvl DnD:${dnd}`;
   // Several entrances: each has its own level, so the quest level is "V" (varies).
-  if (q.isDungeon && (q.dungeonEntrances?.length ?? 0) > 1) base = "Lvl V";
+  if (q.isDungeon && availableEntrances(q.dungeonEntrances, q.currentDungeonLevel).length > 1) base = "Lvl V";
 
   if (q.isDungeon) {
     const showTotal = Boolean(q.showTotalDungeonLevels);
     const total = q.totalDungeonLevels || 1;
     const current = q.currentDungeonLevel || 1;
     const remaining = Math.max(0, total - current + 1);
-    const entrances = q.dungeonEntrances || [];
+    const entrances = availableEntrances(q.dungeonEntrances, current);
     if (compact) {
       base += showTotal ? ` 🏰 [${remaining} left]` : ` 🏰 [Dungeon]`;
     } else {

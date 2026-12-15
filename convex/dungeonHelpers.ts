@@ -59,3 +59,15 @@ export function levelsAtFloor(
     levelDnD: entrance.levelDnD !== undefined ? entrance.levelDnD + offset : undefined,
   }
 }
+
+/**
+ * Entrances still worth offering: those on the active floor or deeper. Entrances onto floors that are
+ * already cleared disappear, and reappear on their own if the active floor is lowered again.
+ */
+export function availableEntrances<T extends { startLevel: number }>(
+  entrances: T[] | undefined,
+  currentFloor: number | undefined,
+): T[] {
+  const floor = currentFloor || 1
+  return (entrances ?? []).filter((e) => e.startLevel >= floor)
+}

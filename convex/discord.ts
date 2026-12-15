@@ -4,6 +4,7 @@ import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 
 import { DISCORD_API_BASE, getQuestLevelStr, formatDiscordBlockquote, formatInGameDate } from "./discordHelpers";
+import { availableEntrances } from "./dungeonHelpers";
 
 
 /**
@@ -1122,8 +1123,9 @@ export const postQuestVote = action({
         if (q.questgiver) {
           fields.push({ name: "Questgiver", value: q.questgiver, inline: true });
         }
-        if (q.isDungeon && q.dungeonEntrances && q.dungeonEntrances.length > 0) {
-          const entList = q.dungeonEntrances
+        const openEntrances = q.isDungeon ? availableEntrances(q.dungeonEntrances, q.currentDungeonLevel) : [];
+        if (openEntrances.length > 0) {
+          const entList = openEntrances
             .map((e: any) => `• **${e.name}**: Start Floor ${e.startLevel}`)
             .join("\n");
           fields.push({ name: "🚪 Dungeon Entrances", value: entList, inline: false });
@@ -1150,8 +1152,9 @@ export const postQuestVote = action({
           if (q.reward) {
             val += `\n**Reward:** ${q.reward}`;
           }
-          if (q.isDungeon && q.dungeonEntrances && q.dungeonEntrances.length > 0) {
-            val += `\n*Entrances: ${q.dungeonEntrances.map((e: any) => `${e.name} (Lvl ${e.startLevel})`).join(", ")}*`;
+          const openEntrances = q.isDungeon ? availableEntrances(q.dungeonEntrances, q.currentDungeonLevel) : [];
+          if (openEntrances.length > 0) {
+            val += `\n*Entrances: ${openEntrances.map((e: any) => `${e.name} (Floor ${e.startLevel})`).join(", ")}*`;
           }
           fields.push({
             name: `${numEmoji} ${q.name}`,

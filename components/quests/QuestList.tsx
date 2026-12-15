@@ -25,6 +25,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Input } from '@/components/ui/input'
+import { availableEntrances } from '@/convex/dungeonHelpers'
 
 interface QuestListProps {
   worldId?: Id<'worlds'>
@@ -493,9 +494,9 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
                           isSidebar ? "h-6 w-6 text-[10px]" : "h-7 w-7 text-xs"
                       )}
                       style={getDualLevelBadgeStyle(levelPF, levelDnD)}
-                      title={quest.isDungeon && (quest.dungeonEntrances?.length ?? 0) > 1 ? 'Level varies by entrance' : undefined}
+                      title={quest.isDungeon && availableEntrances(quest.dungeonEntrances, quest.currentDungeonLevel).length > 1 ? 'Level varies by entrance' : undefined}
                   >
-                    {quest.isDungeon && (quest.dungeonEntrances?.length ?? 0) > 1
+                    {quest.isDungeon && availableEntrances(quest.dungeonEntrances, quest.currentDungeonLevel).length > 1
                       ? 'V'
                       : (levelPF ?? levelDnD ?? 0) > 0 ? (levelPF ?? levelDnD) : '?'}
                   </div>
@@ -525,7 +526,7 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
                               const total = quest.totalDungeonLevels || 1
                               const current = quest.currentDungeonLevel || 1
                               const remaining = Math.max(0, total - current + 1)
-                              const entrances = quest.dungeonEntrances || []
+                              const entrances = availableEntrances(quest.dungeonEntrances, current)
                               const hasMultiple = entrances.length > 1
                               const showTotal = Boolean(quest.showTotalDungeonLevels || isWorldOwner)
                               const entranceSummary = hasMultiple 
@@ -592,12 +593,12 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
                           </p>
                       )}
                       {/* Dungeon entrance shortcuts visible on collapsed card */}
-                      {quest.isDungeon && quest.dungeonEntrances && quest.dungeonEntrances.length > 0 && (
+                      {quest.isDungeon && availableEntrances(quest.dungeonEntrances, quest.currentDungeonLevel).length > 0 && (
                           <div className="flex flex-wrap items-center gap-1 mt-1 text-[9px]">
                               <span className="text-orange-400/80 font-semibold flex items-center gap-0.5">
                                   <DoorOpen className="h-2.5 w-2.5" /> Entrances:
                               </span>
-                              {quest.dungeonEntrances.map((ent: any, idx: number) => {
+                              {availableEntrances(quest.dungeonEntrances, quest.currentDungeonLevel).map((ent: any, idx: number) => {
                                   const isActive = (quest.currentDungeonLevel || 1) === ent.startLevel
                                   return (
                                       <span
@@ -688,7 +689,7 @@ export default function QuestList({ worldId, worldOwner, isSidebar = false, filt
                                 const total = quest.totalDungeonLevels || 1
                                 const current = quest.currentDungeonLevel || 1
                                 const remaining = Math.max(0, total - current + 1)
-                                const entrances = quest.dungeonEntrances || []
+                                const entrances = availableEntrances(quest.dungeonEntrances, quest.currentDungeonLevel)
                                 const showTotal = Boolean(quest.showTotalDungeonLevels || isWorldOwner)
                                 return (
                                     <div className="space-y-2">
