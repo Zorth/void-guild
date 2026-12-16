@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { CoinFields, EMPTY_COINS, coinsToGP, gpToCoins, formatCoins, type CoinAmounts } from './details/CoinFields'
 import PendingObjectiveTracker from './PendingObjectiveTracker'
 
 interface LootItem {
@@ -97,6 +98,8 @@ export default function PartyLootSection({
   const [link, setLink] = useState('')
   const [valueGP, setValueGP] = useState<string>('0')
   const [isGood, setIsGood] = useState(false)
+  const [isCoins, setIsCoins] = useState(false)
+  const [coins, setCoins] = useState<CoinAmounts>(EMPTY_COINS)
   const [isPerCharacter, setIsPerCharacter] = useState(false)
   const [quantity, setQuantity] = useState<string>('1')
 
@@ -170,6 +173,8 @@ export default function PartyLootSection({
     setLink('')
     setValueGP('0')
     setIsGood(false)
+    setIsCoins(false)
+    setCoins(EMPTY_COINS)
     setIsPerCharacter(false)
     setQuantity('1')
     setEditingItem(null)
@@ -178,19 +183,20 @@ export default function PartyLootSection({
   }
 
   const handleAdd = async () => {
-    if (!name.trim()) {
+    if (!isCoins && !name.trim()) {
       toast.error('Item name is required')
       return
     }
     try {
       await addLoot({
         sessionId: session._id,
-        name,
+        name: name.trim() || formatCoins(coins),
         link: link || undefined,
-        valueGP: parseFloat(valueGP) || 0,
-        isGood,
+        valueGP: isCoins ? coinsToGP(coins) : parseFloat(valueGP) || 0,
+        isGood: isGood || isCoins,
+        isCurrency: isCoins,
         isPerCharacter,
-        quantity: parseInt(quantity) || 1,
+        quantity: isCoins ? 1 : parseInt(quantity) || 1,
       })
       setIsAddDialogOpen(false)
       resetForm()
@@ -203,14 +209,15 @@ export default function PartyLootSection({
   const handleEdit = async () => {
     if (!editingItem) return
     try {
-      const parsedQty = Math.max(1, parseInt(quantity) || 1)
+      const parsedQty = isCoins ? 1 : Math.max(1, parseInt(quantity) || 1)
       await editLoot({
         sessionId: session._id,
         lootId: editingItem.id,
-        name,
+        name: name.trim() || formatCoins(coins),
         link: link || undefined,
-        valueGP: parseFloat(valueGP) || 0,
-        isGood,
+        valueGP: isCoins ? coinsToGP(coins) : parseFloat(valueGP) || 0,
+        isGood: isGood || isCoins,
+        isCurrency: isCoins,
         isPerCharacter,
         quantity: parsedQty,
       })
@@ -498,6 +505,9 @@ export default function PartyLootSection({
                   />
                 </div>
 
+                {isCoins ? (
+                  <CoinFields coins={coins} onChange={setCoins} />
+                ) : (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium">Value in GP</label>
@@ -522,6 +532,7 @@ export default function PartyLootSection({
                     />
                   </div>
                 </div>
+                )}
 
                 <div className="flex flex-col gap-2 pt-1">
                   <div className="flex items-center gap-2">
@@ -532,6 +543,16 @@ export default function PartyLootSection({
                     />
                     <label htmlFor="isGood" className="text-xs font-medium cursor-pointer">
                       Trade Good (Full resale value, unclaimable)
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="isCoins"
+                      checked={isCoins}
+                      onCheckedChange={(val) => { setIsCoins(Boolean(val)); if (val) setIsGood(true) }}
+                    />
+                    <label htmlFor="isCoins" className="text-xs font-medium cursor-pointer">
+                      Gold / Coins (enter gp, sp, cp; unclaimable)
                     </label>
                   </div>
                   <div className="flex items-center gap-2">
@@ -781,6 +802,8 @@ export default function PartyLootSection({
 
                   <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                     <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                      {!item.isCurrency && (
+                      <>
                       {claimedList.map((cId, idx) => {
                         const isMyChar = Boolean(userCharacterInSession && cId === userCharacterInSession._id)
                         const charName = session.attendingCharacters.find((c) => c._id === cId)?.name || 'Claimed'
@@ -823,6 +846,8 @@ export default function PartyLootSection({
                           All Claimed ✓
                         </span>
                       ) : null}
+                      </>
+                      )}
                     </div>
 
                     {session.canManage && (
@@ -838,6 +863,8 @@ export default function PartyLootSection({
                             setValueGP(item.valueGP.toString())
                             setQuantity((item.quantity || 1).toString())
                             setIsGood(Boolean(item.isGood || item.isCurrency))
+                            setIsCoins(Boolean(item.isCurrency))
+                            setCoins(item.isCurrency ? gpToCoins(item.valueGP) : EMPTY_COINS)
                             setIsPerCharacter(Boolean(item.isPerCharacter))
                           }}
                         >
@@ -877,6 +904,9 @@ export default function PartyLootSection({
                 <label className="font-medium">Link</label>
                 <Input value={link} onChange={(e) => setLink(e.target.value)} className="h-8" />
               </div>
+              {isCoins ? (
+                <CoinFields coins={coins} onChange={setCoins} />
+              ) : (
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-medium">Value in GP</label>
@@ -899,6 +929,7 @@ export default function PartyLootSection({
                   />
                 </div>
               </div>
+              )}
               <div className="flex flex-col gap-2 pt-2">
                 <div className="flex items-center gap-2">
                   <Checkbox
@@ -908,6 +939,16 @@ export default function PartyLootSection({
                   />
                   <label htmlFor="editIsGood" className="cursor-pointer">
                     Trade Good (Full resale value)
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="editIsCoins"
+                    checked={isCoins}
+                    onCheckedChange={(val) => { setIsCoins(Boolean(val)); if (val) setIsGood(true) }}
+                  />
+                  <label htmlFor="editIsCoins" className="cursor-pointer">
+                    Gold / Coins (enter gp, sp, cp; unclaimable)
                   </label>
                 </div>
                 <div className="flex items-center gap-2">

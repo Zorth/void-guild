@@ -2438,6 +2438,9 @@ export const claimLoot = mutation({
 
     const loot = (session.loot || []).map((item) => {
       if (item.id === args.lootId) {
+        if (item.isCurrency) {
+          throw new Error('Coins cannot be claimed')
+        }
         const recipients = getItemRecipients(item.id, session.characters || [], session.lootDistribution)
         if (!recipients.includes(args.characterId)) {
           throw new Error('The session owner excluded this character from this loot')

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import { CoinFields, EMPTY_COINS, coinsToGP, gpToCoins, formatCoins, type CoinAmounts } from './CoinFields'
 import { Doc, Id } from '@/convex/_generated/dataModel'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
@@ -101,6 +102,8 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
     const [link, setLink] = useState('')
     const [valueGP, setValueGP] = useState<string>('0')
     const [isGood, setIsGood] = useState(false)
+    const [isCoins, setIsCoins] = useState(false)
+    const [coins, setCoins] = useState<CoinAmounts>(EMPTY_COINS)
     const [isPerCharacter, setIsPerCharacter] = useState(false)
     const [quantity, setQuantity] = useState<string>('1')
 
@@ -162,6 +165,8 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
         setLink('')
         setValueGP('0')
         setIsGood(false)
+        setIsCoins(false)
+        setCoins(EMPTY_COINS)
         setIsPerCharacter(false)
         setQuantity('1')
         setEditingItem(null)
@@ -231,18 +236,18 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
 
     const handleAdd = async () => {
         try {
-            const parsedQty = Math.max(1, parseInt(quantity) || 1)
+            const parsedQty = isCoins ? 1 : Math.max(1, parseInt(quantity) || 1)
             const totalQty = parsedQty * (isPerCharacter ? Math.max(1, session.attendingCharacters.length) : 1)
 
             await addLoot({
                 sessionId: session._id,
-                name: name.trim() || (isGood ? 'Trade Good / Currency' : 'Item'),
+                name: name.trim() || (isCoins ? formatCoins(coins) : isGood ? 'Trade Good / Currency' : 'Item'),
                 link: link.trim() || undefined,
-                valueGP: parseFloat(valueGP) || 0,
-                isGood,
-                isCurrency: false,
+                valueGP: isCoins ? coinsToGP(coins) : parseFloat(valueGP) || 0,
+                isGood: isGood || isCoins,
+                isCurrency: isCoins,
                 isPerCharacter,
-                quantity: parsedQty,
+                quantity: isCoins ? 1 : parsedQty,
             })
             setIsAddDialogOpen(false)
             resetForm()
@@ -255,15 +260,15 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
     const handleEdit = async () => {
         if (!editingItem) return
         try {
-            const parsedQty = Math.max(1, parseInt(quantity) || 1)
+            const parsedQty = isCoins ? 1 : Math.max(1, parseInt(quantity) || 1)
             await editLoot({
                 sessionId: session._id,
                 lootId: editingItem.id,
-                name: name.trim() || editingItem.name,
+                name: name.trim() || (isCoins ? formatCoins(coins) : editingItem.name),
                 link: link.trim() || undefined,
-                valueGP: parseFloat(valueGP) || 0,
-                isGood,
-                isCurrency: false,
+                valueGP: isCoins ? coinsToGP(coins) : parseFloat(valueGP) || 0,
+                isGood: isGood || isCoins,
+                isCurrency: isCoins,
                 isPerCharacter,
                 quantity: parsedQty,
             })
@@ -536,27 +541,27 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                     <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                                         Loot Classification
                                     </label>
-                                    <div className="grid grid-cols-2 gap-2">
+                                    <div className="grid grid-cols-3 gap-2">
                                         <button
                                             type="button"
-                                            onClick={() => setIsGood(true)}
+                                            onClick={() => { setIsGood(true); setIsCoins(false) }}
                                             className={cn(
                                                 "flex flex-col items-center justify-center p-2.5 rounded-md border text-xs font-medium transition-all text-center cursor-pointer",
-                                                isGood 
+                                                isGood && !isCoins 
                                                     ? "border-emerald-500 bg-emerald-500/20 text-emerald-300 font-bold shadow-sm" 
                                                     : "border-border/40 bg-muted/30 text-muted-foreground hover:bg-muted/50"
                                             )}
                                         >
                                             <Sparkles className="h-4 w-4 mb-1 text-emerald-400" />
-                                            <span>Trade Good / Currency</span>
+                                            <span>Trade Good</span>
                                             <span className="text-[9px] opacity-75 font-normal">100% Value • Claimable</span>
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => setIsGood(false)}
+                                            onClick={() => { setIsGood(false); setIsCoins(false) }}
                                             className={cn(
                                                 "flex flex-col items-center justify-center p-2.5 rounded-md border text-xs font-medium transition-all text-center cursor-pointer",
-                                                !isGood 
+                                                !isGood && !isCoins 
                                                     ? "border-purple-500 bg-purple-500/20 text-purple-300 font-bold shadow-sm" 
                                                     : "border-border/40 bg-muted/30 text-muted-foreground hover:bg-muted/50"
                                             )}
@@ -564,6 +569,20 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                             <Package className="h-4 w-4 mb-1 text-purple-400" />
                                             <span>Gear / Equipment</span>
                                             <span className="text-[9px] opacity-75 font-normal">50% Resale • Claimable</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => { setIsGood(true); setIsCoins(true) }}
+                                            className={cn(
+                                                "flex flex-col items-center justify-center p-2.5 rounded-md border text-xs font-medium transition-all text-center cursor-pointer",
+                                                isCoins
+                                                    ? "border-amber-500 bg-amber-500/20 text-amber-300 font-bold shadow-sm"
+                                                    : "border-border/40 bg-muted/30 text-muted-foreground hover:bg-muted/50"
+                                            )}
+                                        >
+                                            <Coins className="h-4 w-4 mb-1 text-amber-400" />
+                                            <span>Gold / Coins</span>
+                                            <span className="text-[9px] opacity-75 font-normal">100% Value • Unclaimable</span>
                                         </button>
                                     </div>
                                 </div>
@@ -590,6 +609,9 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                     />
                                 </div>
 
+                                {isCoins ? (
+                                    <CoinFields coins={coins} onChange={setCoins} />
+                                ) : (
                                 <div className="grid grid-cols-2 gap-3">
                                     <div className="space-y-1.5">
                                         <label className="text-xs font-medium">Value in GP</label>
@@ -610,6 +632,7 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                         />
                                     </div>
                                 </div>
+                                )}
 
                                 <div className="pt-1">
                                     <div className="flex items-start gap-2 p-2.5 rounded-md border border-border/40 bg-muted/20">
@@ -934,6 +957,8 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                                         setValueGP(item.valueGP.toString())
                                                         setQuantity((item.quantity || 1).toString())
                                                         setIsGood(Boolean(item.isGood || item.isCurrency))
+                                                        setIsCoins(Boolean(item.isCurrency))
+                                                        setCoins(item.isCurrency ? gpToCoins(item.valueGP) : EMPTY_COINS)
                                                         setIsPerCharacter(!!item.isPerCharacter)
                                                     }}
                                                 >
@@ -965,6 +990,7 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                     </div>
 
                                     {/* Row 3: Claiming & slots section */}
+                                    {!item.isCurrency && (
                                     <div className="pt-1.5 border-t border-border/30 flex items-center justify-between gap-1.5 flex-wrap">
                                         <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
                                             {claimedList.length === 0 ? (
@@ -1023,6 +1049,7 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                             ) : null}
                                         </div>
                                     </div>
+                                    )}
                                 </div>
                             </Card>
                         )
@@ -1046,27 +1073,27 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                                     Loot Classification
                                 </label>
-                                <div className="grid grid-cols-2 gap-2">
+                                <div className="grid grid-cols-3 gap-2">
                                     <button
                                         type="button"
-                                        onClick={() => setIsGood(true)}
+                                        onClick={() => { setIsGood(true); setIsCoins(false) }}
                                         className={cn(
                                             "flex flex-col items-center justify-center p-2.5 rounded-md border text-xs font-medium transition-all text-center cursor-pointer",
-                                            isGood 
+                                            isGood && !isCoins 
                                                 ? "border-emerald-500 bg-emerald-500/20 text-emerald-300 font-bold shadow-sm" 
                                                 : "border-border/40 bg-muted/30 text-muted-foreground hover:bg-muted/50"
                                         )}
                                     >
                                         <Sparkles className="h-4 w-4 mb-1 text-emerald-400" />
-                                        <span>Trade Good / Currency</span>
+                                        <span>Trade Good</span>
                                         <span className="text-[9px] opacity-75 font-normal">100% Value • Claimable</span>
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => setIsGood(false)}
+                                        onClick={() => { setIsGood(false); setIsCoins(false) }}
                                         className={cn(
                                             "flex flex-col items-center justify-center p-2.5 rounded-md border text-xs font-medium transition-all text-center cursor-pointer",
-                                            !isGood 
+                                            !isGood && !isCoins 
                                                 ? "border-purple-500 bg-purple-500/20 text-purple-300 font-bold shadow-sm" 
                                                 : "border-border/40 bg-muted/30 text-muted-foreground hover:bg-muted/50"
                                         )}
@@ -1074,6 +1101,20 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                         <Package className="h-4 w-4 mb-1 text-purple-400" />
                                         <span>Gear / Equipment</span>
                                         <span className="text-[9px] opacity-75 font-normal">50% Resale • Claimable</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => { setIsGood(true); setIsCoins(true) }}
+                                        className={cn(
+                                            "flex flex-col items-center justify-center p-2.5 rounded-md border text-xs font-medium transition-all text-center cursor-pointer",
+                                            isCoins
+                                                ? "border-amber-500 bg-amber-500/20 text-amber-300 font-bold shadow-sm"
+                                                : "border-border/40 bg-muted/30 text-muted-foreground hover:bg-muted/50"
+                                        )}
+                                    >
+                                        <Coins className="h-4 w-4 mb-1 text-amber-400" />
+                                        <span>Gold / Coins</span>
+                                        <span className="text-[9px] opacity-75 font-normal">100% Value • Unclaimable</span>
                                     </button>
                                 </div>
                             </div>
@@ -1088,6 +1129,9 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                 <Input value={link} onChange={(e) => setLink(e.target.value)} />
                             </div>
 
+                            {isCoins ? (
+                                <CoinFields coins={coins} onChange={setCoins} />
+                            ) : (
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-medium">Value in GP</label>
@@ -1108,6 +1152,7 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                     />
                                 </div>
                             </div>
+                            )}
 
                             <div className="pt-1">
                                 <div className="flex items-start gap-2 p-2.5 rounded-md border border-border/40 bg-muted/20">
