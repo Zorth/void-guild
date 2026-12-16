@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useMutation } from 'convex/react'
+import { useMutation, useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { Id } from '@/convex/_generated/dataModel'
 import {
@@ -42,6 +42,9 @@ export default function ServiceOrderDialog({
   const [itemQty, setItemQty] = useState('1')
   const [description, setDescription] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const userCharacters = useQuery(api.blackVoid.getUserCharacters, isOpen ? { system: 'PF' } : 'skip')
+  const actingChar = userCharacters?.find((c: any) => c._id === characterId)
 
   const proposeOrder = useMutation(api.blackVoidOrders.proposeOrder)
   const proposeTerms = useMutation(api.blackVoidOrders.proposeTerms)
@@ -96,6 +99,11 @@ export default function ServiceOrderDialog({
             character sheet logs.
           </DialogDescription>
         </DialogHeader>
+
+        <div className="flex items-center gap-2 text-xs bg-amber-950/20 border border-amber-500/30 px-2.5 py-1.5 rounded-lg">
+          <span className="text-muted-foreground">Acting as</span>
+          <span className="font-bold text-amber-300 truncate">{actingChar?.name ?? 'Unknown character'}</span>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1.5">

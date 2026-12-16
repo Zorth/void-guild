@@ -1072,6 +1072,11 @@ function BlackVoidContent() {
             </AlertDialogDescription>
           </AlertDialogHeader>
 
+          <div className="flex items-center gap-2 text-xs bg-amber-950/20 border border-amber-500/30 px-2.5 py-1.5 rounded-lg">
+            <span className="text-muted-foreground">Contacting as</span>
+            <span className="font-bold text-amber-300 truncate">{selectedChar?.name ?? 'No character selected'}</span>
+          </div>
+
           <div className="space-y-1.5 py-1">
             <label className="text-xs font-semibold text-muted-foreground">
               Optional Message / Note
