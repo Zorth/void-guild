@@ -44,6 +44,7 @@ import {
   Heart,
   Skull,
   Compass,
+  Hourglass,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { track } from '@vercel/analytics'
@@ -74,6 +75,10 @@ export default function CharacterDetailsDialog({
   )
   const unlockedAchievementIds = useQuery(api.achievements.getUserUnlockedAchievementIds, isOpen ? {} : 'skip') || []
   const userWorldStreaks = useQuery(api.worlds.getUserWorldStreaks, isOpen ? {} : 'skip') || []
+  const downtime = useQuery(
+    api.downtime.getCharacterDowntime,
+    isOpen && characterId ? { characterId } : 'skip'
+  )
   const characterRanks = useQuery(api.characters.getCharacterLeaderboardRanks, isOpen ? {} : 'skip')
   const allWorlds = useQuery(api.worlds.getAllWorlds, isOpen ? {} : 'skip')
 
@@ -458,6 +463,33 @@ export default function CharacterDetailsDialog({
                   </div>
                 </div>
               </div>
+
+              {/* Downtime (only returned to the owner / admins) */}
+              {downtime && (
+                <div className="p-3.5 rounded-lg bg-card/60 border border-border/70 space-y-2.5">
+                  <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <Hourglass className="h-3.5 w-3.5 text-purple-400" /> Downtime
+                    </span>
+                    <span className="text-foreground">
+                      {downtime.banked} / {downtime.max} saved
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    {[
+                      ['Activities spent', downtime.spentActions],
+                      ['Sessions kept', downtime.sessionsKept],
+                      ['Sessions missed', downtime.sessionsMissed],
+                      ['Wasted', downtime.wasted],
+                    ].map(([label, value]) => (
+                      <div key={label} className="rounded-md bg-muted/30 border border-border/50 py-2">
+                        <div className="text-lg font-black font-mono">{value}</div>
+                        <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* 2. Level & XP Progress Bar */}
               <div className="p-3.5 rounded-lg bg-card/60 border border-border/70 space-y-2">

@@ -2,6 +2,17 @@ import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 
 export default defineSchema({
+    // One row per participant (players + GM character) per session; see convex/downtime.ts
+    downtimeRecords: defineTable({
+        sessionId: v.id("sessions"),
+        characterId: v.id("characters"),
+        earned: v.boolean(), // false when the character was late and got no new downtime activity
+        spent: v.number(),
+        kept: v.number(), // banked after this session
+        wasted: v.number(), // lost to the 3-activity cap
+        bankedBefore: v.number(),
+    }).index('by_session_and_character', ['sessionId', 'characterId'])
+      .index('by_characterId', ['characterId']),
     characters: defineTable({
         name: v.string(),
         title: v.optional(v.string()),
@@ -15,6 +26,7 @@ export default defineSchema({
         rank: v.optional(v.string()), // none, journeyman, guildmaster
         system: v.union(v.literal('PF'), v.literal('DnD')),
         isDead: v.optional(v.boolean()),
+        downtimeBanked: v.optional(v.number()), // Saved-up downtime activities (0-3)
         diedAtSessionId: v.optional(v.id("sessions")),
         diedAtLevel: v.optional(v.number()),
         cosmetics: v.optional(v.object({

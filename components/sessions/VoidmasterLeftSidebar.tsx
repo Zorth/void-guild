@@ -254,6 +254,14 @@ export default function VoidmasterLeftSidebar({
         </Link>
       </Button>
 
+      {/* Downtime helper (lives in the tactical view) */}
+      <Button asChild variant="outline" className="w-full font-bold h-9 gap-2 border-purple-500/40">
+        <Link href={`/sessions/${sessionId}/gm?tab=downtime`}>
+          <span>⏳</span>
+          <span>Downtime Helper</span>
+        </Link>
+      </Button>
+
       {/* World Calendar Widget (if the world has a calendar) */}
       {Boolean(world?.calendar) && (
         <div className="flex flex-col gap-2 p-3 bg-muted/30 rounded-lg border border-border/50">

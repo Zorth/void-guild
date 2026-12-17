@@ -11,7 +11,7 @@ import {
   ChevronLeft, Pencil, Check, Plus, Trash2, Eye, Shield, Heart,
   ExternalLink, Search, RefreshCw, AlertCircle, Sparkles, User, Sword,
   Copy, GripVertical, PlusCircle, Minus, X, ShieldAlert,
-  CalendarDays, Users as UsersIcon, Swords
+  CalendarDays, Users as UsersIcon, Swords, Hourglass
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,6 +28,7 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import CharacterPartyTab from '@/components/sessions/CharacterPartyTab'
 import TacticalCalendarTab from '@/components/sessions/TacticalCalendarTab'
+import DowntimeTab from '@/components/sessions/DowntimeTab'
 import EditMonsterModal from '@/components/sessions/EditMonsterModal'
 import {
   MonsterAdjustment,
@@ -129,7 +130,12 @@ export default function TacticalClient({ sessionId }: { sessionId: string }) {
   ) || {}
 
   // Main View Tabs: Combat | Party | Calendar
-  const [activeMainTab, setActiveMainTab] = useState<'combat' | 'party' | 'calendar'>('combat')
+  const [activeMainTab, setActiveMainTab] = useState<'combat' | 'party' | 'calendar' | 'downtime'>('combat')
+
+  // Deep link from the session page's Downtime Helper button
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'downtime') setActiveMainTab('downtime')
+  }, [])
 
   const usersMetadataRaw = useQuery(api.users.getUsersByIds, {
     userIds: Array.from(new Set(attendingCharacters.map((c) => c.userId))),
@@ -1216,6 +1222,22 @@ export default function TacticalClient({ sessionId }: { sessionId: string }) {
               <CalendarDays className="h-3.5 w-3.5" />
               <span>Calendar</span>
             </button>
+
+            {isOwnerOrAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveMainTab('downtime')}
+                className={cn(
+                  'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
+                  activeMainTab === 'downtime'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                )}
+              >
+                <Hourglass className="h-3.5 w-3.5" />
+                <span>Downtime</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1270,6 +1292,8 @@ export default function TacticalClient({ sessionId }: { sessionId: string }) {
             canEdit={isOwnerOrAdmin}
             userCharacterIds={userCharacterIds}
           />
+        ) : activeMainTab === 'downtime' && isOwnerOrAdmin ? (
+          <DowntimeTab sessionId={sessionId as Id<'sessions'>} />
         ) : activeMainTab === 'calendar' ? (
           <TacticalCalendarTab
             sessionId={sessionId as Id<'sessions'>}
