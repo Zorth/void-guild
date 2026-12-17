@@ -283,10 +283,10 @@ export default function BettingTab({
             </h2>
           </div>
           <ol className="pt-2 text-xs text-muted-foreground space-y-0.5 list-decimal list-inside sm:whitespace-nowrap marker:text-rose-400/70">
-            <li>The player who accepts rolls first, from 0 up to the starting number.</li>
-            <li>Then you take turns, each rolling from 0 up to the last number rolled.</li>
+            <li>The player who accepts rolls first, from 1 up to the starting number.</li>
+            <li>Then you take turns, each rolling from 1 up to the last number rolled.</li>
             <li>
-              Roll a <strong className="text-rose-400">0</strong> or take longer than{' '}
+              Roll a <strong className="text-rose-400">1</strong> or take longer than{' '}
               <strong className="text-rose-400 whitespace-nowrap">24 hours</strong> on your turn and you lose.
             </li>
           </ol>
@@ -296,19 +296,19 @@ export default function BettingTab({
               { who: 'You', max: 1000, roll: 412 },
               { who: 'Them', max: 412, roll: 87 },
               { who: 'You', max: 87, roll: 3 },
-              { who: 'Them', max: 3, roll: 0 },
+              { who: 'Them', max: 3, roll: 1 },
             ].map((step, i) => (
               <span key={i} className="flex items-center gap-1">
                 {i > 0 && <span className="text-muted-foreground/50">→</span>}
                 <span
                   className={cn(
                     'px-1.5 py-0.5 rounded border whitespace-nowrap',
-                    step.roll === 0 ? 'border-rose-500/50 bg-rose-500/15' : 'border-border/40 bg-muted/20'
+                    step.roll === 1 ? 'border-rose-500/50 bg-rose-500/15' : 'border-border/40 bg-muted/20'
                   )}
                 >
-                  {step.who} 0-<span className="text-amber-300">{step.max}</span>:{' '}
-                  <strong className={step.roll === 0 ? 'text-rose-400' : 'text-amber-300'}>
-                    {step.roll === 0 ? '0 💀' : step.roll}
+                  {step.who} 1-<span className="text-amber-300">{step.max}</span>:{' '}
+                  <strong className={step.roll === 1 ? 'text-rose-400' : 'text-amber-300'}>
+                    {step.roll === 1 ? '1 💀' : step.roll}
                   </strong>
                 </span>
               </span>
@@ -415,7 +415,7 @@ export default function BettingTab({
                       {sentInvitation.wagerAmount.toLocaleString()} GP
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30 font-mono">
-                      0 - {sentInvitation.deathrollValue.toLocaleString()}
+                      1 - {sentInvitation.deathrollValue.toLocaleString()}
                     </span>
                   </div>
 
@@ -472,7 +472,7 @@ export default function BettingTab({
                           </span>
                         </div>
                         <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                          Wager: <span className="text-amber-400 font-bold">{inv.wagerAmount} GP</span> • Starting: 0-{inv.deathrollValue.toLocaleString()}
+                          Wager: <span className="text-amber-400 font-bold">{inv.wagerAmount} GP</span> • Starting: 1-{inv.deathrollValue.toLocaleString()}
                           {' • '}<span className="text-rose-300">{bustChance(inv.deathrollValue)}% bust on accept</span>
                         </p>
                       </div>
@@ -518,7 +518,7 @@ export default function BettingTab({
                         ) : (
                           <Swords className="h-3.5 w-3.5" />
                         )}
-                        Accept & Roll (0-{inv.deathrollValue.toLocaleString()})
+                        Accept & Roll (1-{inv.deathrollValue.toLocaleString()})
                       </Button>
                     </div>
                   </CardContent>
@@ -561,7 +561,7 @@ export default function BettingTab({
                             {chall.wagerAmount} GP
                           </span>
                           <span className="text-[10px] text-muted-foreground font-mono">
-                            • 0-{chall.deathrollValue.toLocaleString()}
+                            • 1-{chall.deathrollValue.toLocaleString()}
                           </span>
                           <span className="text-[10px] text-rose-300 font-mono">
                             • {bustChance(chall.deathrollValue)}% bust
@@ -600,7 +600,7 @@ export default function BettingTab({
                       ) : (
                         <Swords className="h-3.5 w-3.5" />
                       )}
-                      Accept & Roll (0-{chall.deathrollValue.toLocaleString()})
+                      Accept & Roll (1-{chall.deathrollValue.toLocaleString()})
                     </Button>
                   </CardContent>
                 </Card>
@@ -702,7 +702,7 @@ export default function BettingTab({
                             {' • '}
                             {bet.lossReason === 'timeout'
                               ? `${bet.loserName} ran out of time`
-                              : `${bet.loserName} rolled a 0`}
+                              : `${bet.loserName} rolled a 1`}
                             {' • '}{bet.rolls?.length || 0} rolls
                           </>
                         ) : (
@@ -726,7 +726,7 @@ export default function BettingTab({
                       {isCompleted ? (isWinner ? `+${bet.wagerAmount}` : `-${bet.wagerAmount}`) : bet.wagerAmount} GP
                     </span>
                     <span className="block text-[10px] text-muted-foreground font-mono">
-                      0-{bet.deathrollValue.toLocaleString()}
+                      1-{bet.deathrollValue.toLocaleString()}
                     </span>
                   </div>
                 </div>

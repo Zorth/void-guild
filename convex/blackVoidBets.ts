@@ -4,7 +4,7 @@ import { internal } from './_generated/api'
 import { Doc, Id } from './_generated/dataModel'
 import { isAdmin } from './roles'
 import { adjustCharacterMoney } from './moneyHelpers'
-import { ROLL_REVEAL_MS } from './deathroll'
+import { ROLL_REVEAL_MS, MIN_DEATHROLL_START } from './deathroll'
 
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000
 const MAX_DEATHROLL_START = 1000000
@@ -230,8 +230,8 @@ export const sendBetInvitation = mutation({
       throw new Error('Wager amount must be at least 1 GP.')
     }
 
-    if (args.deathrollValue < 2 || isNaN(args.deathrollValue)) {
-      throw new Error('Deathroll starting value must be at least 2.')
+    if (args.deathrollValue < MIN_DEATHROLL_START || isNaN(args.deathrollValue)) {
+      throw new Error(`Deathroll starting value must be at least ${MIN_DEATHROLL_START} to keep the odds at 50.0%.`)
     }
 
     if (args.deathrollValue > MAX_DEATHROLL_START) {
@@ -382,8 +382,8 @@ export const acceptBetInvitation = mutation({
 
     const now = Date.now()
     const maxRoll = bet.deathrollValue
-    // The accepter immediately rolls between 0 and deathrollValue (inclusive)
-    const initialRoll = Math.floor(Math.random() * (maxRoll + 1))
+    // The accepter immediately rolls between 1 and deathrollValue (inclusive)
+    const initialRoll = Math.floor(Math.random() * maxRoll) + 1
 
     const initialRollEntry = {
       characterId: args.characterId,
@@ -392,8 +392,8 @@ export const acceptBetInvitation = mutation({
       timestamp: now,
     }
 
-    // If the accepter rolls a 0 right on accept, they lose immediately!
-    if (initialRoll === 0) {
+    // If the accepter rolls a 1 right on accept, they lose immediately!
+    if (initialRoll === 1) {
       await ctx.db.patch(args.betId, {
         status: 'completed',
         acceptedByCharacterId: args.characterId,
@@ -496,8 +496,8 @@ export const rollDeathroll = mutation({
     }
 
     const currentMax = bet.currentRollMax !== undefined ? bet.currentRollMax : bet.deathrollValue
-    // Roll a random integer between 0 and currentMax (inclusive)
-    const roll = Math.floor(Math.random() * (currentMax + 1))
+    // Roll a random integer between 1 and currentMax (inclusive)
+    const roll = Math.floor(Math.random() * currentMax) + 1
 
     const updatedRolls = [
       ...(bet.rolls || []),
@@ -509,8 +509,8 @@ export const rollDeathroll = mutation({
       },
     ]
 
-    // If player rolls a 0, they LOSE the bet!
-    if (roll === 0) {
+    // If player rolls a 1, they LOSE the bet!
+    if (roll === 1) {
       await ctx.db.patch(args.betId, {
         rolls: updatedRolls,
         currentRollMax: 0,

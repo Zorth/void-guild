@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dices, Clock, AlertCircle, Sparkles, Trophy, Loader2, Hourglass, Skull, Flame } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { ROLL_REVEAL_MS, bustChance, heat } from '@/convex/deathroll'
+import { ROLL_REVEAL_MS, bustChance, heat, isBustRoll } from '@/convex/deathroll'
 
 export type DecoratedBet = FunctionReturnType<typeof api.blackVoidBets.getBettingData>['recentBets'][number]
 
@@ -29,9 +29,9 @@ function formatRemainingTime(timeLeftMs: number): string {
   return `${seconds}s left`
 }
 
-// Harmonic number H(max + 1)
+// Harmonic number H(max)
 function expectedRollsLeft(max: number): number {
-  return Math.log(max + 1) + 0.5772
+  return Math.log(Math.max(1, max)) + 0.5772
 }
 
 function RollReel({
@@ -49,7 +49,7 @@ function RollReel({
 
   useEffect(() => {
     if (!spinning) return
-    const id = setInterval(() => setDisplay(Math.floor(Math.random() * (range + 1))), 55)
+    const id = setInterval(() => setDisplay(Math.floor(Math.random() * range) + 1), 55)
     return () => clearInterval(id)
   }, [spinning, range])
 
@@ -75,7 +75,7 @@ export function RollLadder({ bet, characterId }: { bet: DecoratedBet; characterI
       {rolls.map((r, idx) => {
         const isMe = r.characterId === characterId
         const pct = r.outOf > 0 ? (r.roll / r.outOf) * 100 : 0
-        const isZero = r.roll === 0
+        const isZero = isBustRoll(r.roll)
         return (
           <motion.div
             key={idx}
@@ -191,7 +191,7 @@ export default function DeathrollMatchCard({
                 {selectedCharName} vs {opponentName}
               </span>
               <p className="text-[11px] text-muted-foreground font-mono">
-                Winner takes <span className="text-amber-400 font-bold">{match.wagerAmount} GP</span> • Started at 0-{match.deathrollValue.toLocaleString()}
+                Winner takes <span className="text-amber-400 font-bold">{match.wagerAmount} GP</span> • Started at 1-{match.deathrollValue.toLocaleString()}
               </p>
             </div>
           </div>
@@ -223,7 +223,7 @@ export default function DeathrollMatchCard({
         <div className="p-3 rounded-xl bg-background/80 border border-border/40 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-              {rolling ? 'Rolling...' : settling ? `${rollingText} 0 - ${lastRoll.outOf.toLocaleString()}...` : 'Current Roll Range'}
+              {rolling ? 'Rolling...' : settling ? `${rollingText} 1 - ${lastRoll.outOf.toLocaleString()}...` : 'Current Roll Range'}
             </span>
             <span className="text-3xl text-rose-400 flex items-baseline gap-1">
               <span className="text-base font-mono text-muted-foreground">0 &mdash;</span>
@@ -259,7 +259,7 @@ export default function DeathrollMatchCard({
                 className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs h-10 px-4 gap-1.5 shadow-md shadow-amber-900/40"
               >
                 <Dices className={cn('h-4 w-4', rolling && 'animate-spin')} />
-                {rolling ? 'Rolling...' : `Roll (0 - ${currentMax.toLocaleString()})`}
+                {rolling ? 'Rolling...' : `Roll (1 - ${currentMax.toLocaleString()})`}
               </Button>
             </motion.div>
           ) : (

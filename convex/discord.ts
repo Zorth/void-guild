@@ -1419,7 +1419,7 @@ export const registerSlashCommands = action({
           },
           {
             name: 'max_roll',
-            description: 'Starting max roll (default 100)',
+            description: 'Starting max roll (min 45, default 1000)',
             type: 4, // INTEGER
             required: false,
           }

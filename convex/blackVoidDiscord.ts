@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { FunctionReturnType } from "convex/server";
 import { DISCORD_API_BASE, DISCORD_GP_EMOJI } from "./discordHelpers";
-import { bustChance } from "./deathroll";
+import { bustChance, isBustRoll } from "./deathroll";
 
 const DEFAULT_BV_CHANNEL_ID = "1547741552649048125";
 
@@ -218,7 +218,7 @@ function buildBetEmbed(details: BetDetails, betsUrl: string) {
   if (details.status === "completed") {
     const outcome = details.lossReason === "timeout"
       ? `**${details.loserName}** ran out of time.`
-      : `**${details.loserName}** rolled a **0**.`;
+      : `**${details.loserName}** rolled a **1**.`;
     return {
       ...base,
       title: `🏆 ${details.winnerName} wins ${details.wagerAmount} ${DISCORD_GP_EMOJI}`,
@@ -253,8 +253,8 @@ function buildBetEmbed(details: BetDetails, betsUrl: string) {
       ...(details.message ? [`> ${details.message}`] : []),
       "",
       `Starting number: **${details.deathrollValue.toLocaleString()}**`,
-      "Players take turns rolling from 0 up to the last number.",
-      "First to roll **0** loses.",
+      "Players take turns rolling from 1 up to the last number.",
+      "First to roll **1** loses.",
     ].join("\n"),
     color: BET_COLORS.open,
   };
@@ -277,18 +277,18 @@ function buildBetThreadUpdate(details: BetDetails, event: "accepted" | "rolled" 
 
   if (event !== "timeout" && last) {
     const lines = [`Rolled **${last.roll.toLocaleString()}** out of ${last.outOf.toLocaleString()}.`];
-    if (last.roll === 0) {
+    if (isBustRoll(last.roll)) {
       lines[0] += " 💀 Bust!";
     } else if (details.status === "accepted" && details.currentTurnName && details.turnDeadline) {
       lines.push(
-        `Next: **${details.currentTurnName}** rolls from 0 to ${details.currentRollMax.toLocaleString()}` +
+        `Next: **${details.currentTurnName}** rolls from 1 to ${details.currentRollMax.toLocaleString()}` +
           ` (due ${discordTime(details.turnDeadline)})`
       );
     }
     embeds.push({
       title: `🎲 Roll ${details.rolls.length} · ${last.name}`,
       description: lines.join("\n"),
-      color: last.roll === 0 ? BET_COLORS.live : last.isSender ? BET_COLORS.challenger : BET_COLORS.opponent,
+      color: isBustRoll(last.roll) ? BET_COLORS.live : last.isSender ? BET_COLORS.challenger : BET_COLORS.opponent,
     });
   }
 

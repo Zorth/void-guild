@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { MIN_DEATHROLL_START } from '@/convex/deathroll'
 import { Coins, Dices, User, Users, Swords, AlertCircle, AlertTriangle, Loader2, MessageSquare, Flame } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -40,7 +41,7 @@ interface SendBetDialogProps {
 }
 
 const WAGER_PRESETS = [10, 50, 100, 250, 500, 1000]
-const DEATHROLL_PRESETS = [100, 1000, 10000, 100000, 1000000]
+const DEATHROLL_PRESETS = [50, 100, 1000, 10000, 100000, 1000000]
 
 export default function SendBetDialog({
   isOpen,
@@ -72,8 +73,8 @@ export default function SendBetDialog({
     }
 
     const deathroll = parseInt(deathrollValue, 10)
-    if (isNaN(deathroll) || deathroll < 2) {
-      toast.error('Starting Deathroll value must be at least 2.')
+    if (isNaN(deathroll) || deathroll < MIN_DEATHROLL_START) {
+      toast.error(`Starting Deathroll value must be at least ${MIN_DEATHROLL_START} to keep the odds at 50.0%.`)
       return
     }
 
@@ -256,14 +257,14 @@ export default function SendBetDialog({
                 Starting Deathroll Value (Max Roll)
               </label>
               <span className="text-[11px] text-rose-300 font-mono font-semibold">
-                0 - {parseInt(deathrollValue, 10) > 0 ? parseInt(deathrollValue, 10).toLocaleString() : '1,000'}
+                1 - {parseInt(deathrollValue, 10) > 0 ? parseInt(deathrollValue, 10).toLocaleString() : '1,000'}
               </span>
             </div>
 
             <div className="relative">
               <Input
                 type="number"
-                min="2"
+                min={MIN_DEATHROLL_START}
                 step="1"
                 value={deathrollValue}
                 onChange={(e) => setDeathrollValue(e.target.value)}
@@ -271,7 +272,7 @@ export default function SendBetDialog({
                 className="pl-8 bg-background/80 border-border/60 focus-visible:ring-rose-500 font-mono text-sm"
               />
               <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-rose-400">
-                0-
+                1-
               </span>
             </div>
 
@@ -352,14 +353,14 @@ export default function SendBetDialog({
             </div>
             <ol className="space-y-0.5 list-decimal list-outside pl-5 marker:text-rose-400/70">
               <li>
-                The accepter rolls first, from 0 up to{' '}
+                The accepter rolls first, from 1 up to{' '}
                 <strong className="text-rose-300 whitespace-nowrap">
                   {parseInt(deathrollValue, 10) > 0 ? parseInt(deathrollValue, 10).toLocaleString() : 'the start'}
                 </strong>.
               </li>
-              <li>Then you take turns rolling from 0 up to the last roll.</li>
+              <li>Then you take turns rolling from 1 up to the last roll.</li>
               <li>
-                You lose if you roll a <strong className="text-rose-400">0</strong> or wait over{' '}
+                You lose if you roll a <strong className="text-rose-400">1</strong> or wait over{' '}
                 <strong className="text-rose-400 whitespace-nowrap">24 hours</strong> to roll.
               </li>
               <li>Only 1 open invitation at a time.</li>

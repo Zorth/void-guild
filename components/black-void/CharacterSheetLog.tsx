@@ -1730,7 +1730,7 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
                       <p className="text-xs text-muted-foreground break-words">
                         Wager Won:{' '}
                         <strong className="text-emerald-300 font-mono font-bold">+{bet.wagerAmount} GP</strong> •
-                        0-{bet.deathrollValue?.toLocaleString()} • {bet.lossReason === 'timeout' ? 'Opponent Timed Out (24h)' : 'Opponent Rolled 0'} ({bet.rollsCount} rolls)
+                        1-{bet.deathrollValue?.toLocaleString()} • {bet.lossReason === 'timeout' ? 'Opponent Timed Out (24h)' : 'Opponent Rolled 1'} ({bet.rollsCount} rolls)
                       </p>
                     </div>
 
@@ -1775,7 +1775,7 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
                       <p className="text-xs text-muted-foreground break-words">
                         Wager Lost:{' '}
                         <strong className="text-rose-300 font-mono font-bold">-{bet.wagerAmount} GP</strong> •
-                        0-{bet.deathrollValue?.toLocaleString()} • {bet.lossReason === 'timeout' ? 'Missed 24h Window' : 'Rolled 0'} ({bet.rollsCount} rolls)
+                        1-{bet.deathrollValue?.toLocaleString()} • {bet.lossReason === 'timeout' ? 'Missed 24h Window' : 'Rolled 1'} ({bet.rollsCount} rolls)
                       </p>
                     </div>
 

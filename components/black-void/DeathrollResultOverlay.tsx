@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { Trophy, Skull, Dices } from 'lucide-react'
 import { fireGoldParticles } from '@/lib/particles'
 import { cn } from '@/lib/utils'
-import { ROLL_REVEAL_MS, bustChance } from '@/convex/deathroll'
+import { ROLL_REVEAL_MS, bustChance, isBustRoll } from '@/convex/deathroll'
 import { DecoratedBet, RollLadder } from './DeathrollMatchCard'
 
 export type RollReveal = {
@@ -38,7 +38,7 @@ export default function DeathrollResultOverlay({
   const [display, setDisplay] = useState(0)
 
   const revealed = !!reveal.isTimeout || (spunEnough && reveal.roll !== undefined)
-  const busted = !!reveal.isTimeout || reveal.roll === 0
+  const busted = !!reveal.isTimeout || isBustRoll(reveal.roll ?? -1)
   const isWinner = reveal.isTimeout ? finishedBet?.winnerCharacterId === characterId : !reveal.rollerIsMe
   const rolls = finishedBet?.rolls || []
 
@@ -50,7 +50,7 @@ export default function DeathrollResultOverlay({
 
   useEffect(() => {
     if (revealed) return
-    const spin = setInterval(() => setDisplay(Math.floor(Math.random() * (reveal.outOf + 1))), 55)
+    const spin = setInterval(() => setDisplay(Math.floor(Math.random() * reveal.outOf) + 1), 55)
     return () => clearInterval(spin)
   }, [revealed, reveal.outOf])
 
@@ -77,7 +77,7 @@ export default function DeathrollResultOverlay({
         <DialogDescription className="text-xs uppercase tracking-widest text-muted-foreground">
           {reveal.isTimeout
             ? `${finishedBet?.loserName ?? 'Your opponent'} ran out of time`
-            : `${reveal.rollerName} rolls 0 - ${reveal.outOf.toLocaleString()}`}
+            : `${reveal.rollerName} rolls 1 - ${reveal.outOf.toLocaleString()}`}
         </DialogDescription>
 
         {!reveal.isTimeout && (
@@ -111,7 +111,7 @@ export default function DeathrollResultOverlay({
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="space-y-4">
             <DialogTitle className="text-4xl font-black tracking-tight text-emerald-300">SURVIVED</DialogTitle>
             <p className="text-xs text-muted-foreground">
-              <strong className="text-foreground">{reveal.nextName ?? 'Your opponent'}</strong> must now roll 0 -{' '}
+              <strong className="text-foreground">{reveal.nextName ?? 'Your opponent'}</strong> must now roll 1 -{' '}
               {reveal.roll!.toLocaleString()} with a{' '}
               <strong className="text-rose-300">{bustChance(reveal.roll!)}%</strong> chance to bust.
             </p>
@@ -147,7 +147,7 @@ export default function DeathrollResultOverlay({
               <p className="text-xs text-muted-foreground">
                 <strong className="text-amber-300">{finishedBet.winnerName}</strong> beats{' '}
                 <strong className="text-foreground">{finishedBet.loserName}</strong> after {rolls.length} rolls
-                {' '}from 0-{finishedBet.deathrollValue.toLocaleString()}.
+                {' '}from 1-{finishedBet.deathrollValue.toLocaleString()}.
               </p>
             )}
 

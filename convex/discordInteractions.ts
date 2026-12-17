@@ -1,6 +1,7 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { Doc, Id } from "./_generated/dataModel";
+import { MIN_DEATHROLL_START } from "./deathroll";
 
 /**
  * Fetches a character's full profile including session stats for Discord.
@@ -348,7 +349,10 @@ export const createDiscordDeathrollChallenge = mutation({
     }
 
     const wager = Math.max(1, Math.round(args.wagerAmount * 100) / 100);
-    const startVal = args.deathrollValue && args.deathrollValue >= 2 ? Math.min(1000000, Math.floor(args.deathrollValue)) : 1000;
+    const startVal = args.deathrollValue ? Math.min(1000000, Math.floor(args.deathrollValue)) : 1000;
+    if (startVal < MIN_DEATHROLL_START) {
+      throw new Error(`Deathroll starting value must be at least ${MIN_DEATHROLL_START} to keep the odds at 50.0%.`);
+    }
 
     // Check existing pending challenge
     const existingPending = await ctx.db
