@@ -19,13 +19,16 @@ export const formatDiscordCurrency = (text: string): string => {
 };
 
 /**
- * Returns formatted quest level string for Discord display.
+ * Returns formatted quest level string for Discord display. Pass the session's system to show only
+ * that system's level (a session is always one system); without it both levels are listed.
  */
-export const getQuestLevelStr = (q: any, compact = false): string => {
+export const getQuestLevelStr = (q: any, compact = false, system?: "PF" | "DnD"): string => {
   const pf = q.levelPF ?? (q.levelDnD === undefined ? q.level : undefined);
   const dnd = q.levelDnD;
   let base = "Lvl ?";
-  if (pf !== undefined && dnd !== undefined) base = `Lvl PF:${pf}/DnD:${dnd}`;
+  if (system === "PF") base = pf !== undefined ? `Lvl ${pf}` : "Lvl ?";
+  else if (system === "DnD") base = dnd !== undefined ? `Lvl ${dnd}` : "Lvl ?";
+  else if (pf !== undefined && dnd !== undefined) base = `Lvl PF:${pf}/DnD:${dnd}`;
   else if (pf !== undefined) base = `Lvl PF:${pf}`;
   else if (dnd !== undefined) base = `Lvl DnD:${dnd}`;
   // Several entrances: each has its own level, so the quest level is "V" (varies).
@@ -33,23 +36,33 @@ export const getQuestLevelStr = (q: any, compact = false): string => {
 
   if (q.isDungeon) {
     const showTotal = Boolean(q.showTotalDungeonLevels);
-    const total = q.totalDungeonLevels || 1;
-    const current = q.currentDungeonLevel || 1;
-    const remaining = Math.max(0, total - current + 1);
-    const entrances = availableEntrances(q.dungeonEntrances, current);
+    const remaining = Math.max(0, (q.totalDungeonLevels || 1) - (q.currentDungeonLevel || 1) + 1);
     if (compact) {
       base += showTotal ? ` 🏰 [${remaining} left]` : ` 🏰 [Dungeon]`;
     } else {
-      let entStr = "";
-      if (entrances.length > 1) {
-        entStr = ` • Entrances: ${entrances.map((e: any) => `Floor ${e.startLevel}`).join(", ")}`;
-      }
-      base += showTotal
-        ? ` 🏰 Dungeon (${remaining} session${remaining === 1 ? '' : 's'} left${entStr})`
-        : ` 🏰 Dungeon${entStr ? ` (${entStr.replace(/^ • /, '')})` : ''}`;
+      base += " 🏰 Dungeon";
     }
   }
   return base;
+};
+
+/**
+ * Dungeon progress and entrances as small Discord subtext lines, or "" for non-dungeon quests.
+ */
+export const getDungeonDetailStr = (q: any): string => {
+  if (!q.isDungeon) return "";
+  const current = q.currentDungeonLevel || 1;
+  const total = q.totalDungeonLevels || 1;
+  const lines: string[] = [];
+  if (q.showTotalDungeonLevels) {
+    const remaining = Math.max(0, total - current + 1);
+    lines.push(`-# 🏰 Floor ${current} of ${total} • ${remaining} session${remaining === 1 ? "" : "s"} left`);
+  }
+  const entrances = availableEntrances(q.dungeonEntrances, current);
+  if (entrances.length > 1) {
+    lines.push(`-# 🚪 Entrances: ${entrances.map((e: any) => `${e.name} (Floor ${e.startLevel})`).join(" · ")}`);
+  }
+  return lines.join("\n");
 };
 
 /**

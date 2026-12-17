@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 
-import { DISCORD_API_BASE, getQuestLevelStr, formatDiscordBlockquote, formatInGameDate } from "./discordHelpers";
+import { DISCORD_API_BASE, getQuestLevelStr, getDungeonDetailStr, formatDiscordBlockquote, formatInGameDate } from "./discordHelpers";
 import { availableEntrances } from "./dungeonHelpers";
 
 
@@ -53,7 +53,7 @@ export const syncSessionToDiscord = internalAction({
     if (isIntro) {
         levelStr = `[Lvl ${session.system === 'PF' ? 1 : 3}]`;
     } else if (session.selectedQuest) {
-        levelStr = `[${getQuestLevelStr(session.selectedQuest, true)}]`;
+        levelStr = `[${getQuestLevelStr(session.selectedQuest, true, session.system)}]`;
     }
     
     const interestCount = (session.interestedPlayers || []).length;
@@ -86,7 +86,7 @@ export const syncSessionToDiscord = internalAction({
     if (isIntro) {
       levelInfo = `Level ${session.system === 'PF' ? 1 : 3} (Intro Session)`;
     } else if (session.selectedQuest) {
-      levelInfo = getQuestLevelStr(session.selectedQuest);
+      levelInfo = getQuestLevelStr(session.selectedQuest, false, session.system);
     }
 
     const worldLink = `${process.env.NEXT_PUBLIC_BASE_URL || 'https://guild.tarragon.be'}/world/${encodeURIComponent(session.worldName)}`;
@@ -96,8 +96,12 @@ export const syncSessionToDiscord = internalAction({
     if (isIntro) {
       questContent = `\n## 🌱 Intro Session\n> This session is designed for new players and beginners. No quest selection is required, and character level is set to Level ${session.system === 'PF' ? 1 : 3}.\n`;
     } else if (session.selectedQuest) {
-        const qLevel = getQuestLevelStr(session.selectedQuest);
+        const qLevel = getQuestLevelStr(session.selectedQuest, false, session.system);
         questContent = `\n## Quest\n**${session.selectedQuest.name}** (${qLevel})`;
+        const dungeonDetail = getDungeonDetailStr(session.selectedQuest);
+        if (dungeonDetail) {
+            questContent += `\n${dungeonDetail}`;
+        }
         if (session.selectedQuest.description) {
             // Truncate description if very long
             const desc = session.selectedQuest.description.length > 500 
@@ -114,7 +118,7 @@ export const syncSessionToDiscord = internalAction({
         // Show only up to 5 quests to avoid exceeding 2000 char limit
         const displayedQuests = session.quests.slice(0, 5);
         questContent = "\n## Quests\n-# vote with /vote-quest\n" + displayedQuests.map((q: any) => {
-          const qLevel = getQuestLevelStr(q);
+          const qLevel = getQuestLevelStr(q, false, session.system);
           let str = `• **${q.name}** (${qLevel})`;
           if (q.description) {
             // Truncate description for list view
@@ -732,7 +736,7 @@ export const sendSessionNotification = action({
     if (isIntro) {
       levelInfo = `Level ${session.system === 'PF' ? 1 : 3} (Intro)`;
     } else if (session.selectedQuest) {
-      levelInfo = `Level ${getQuestLevelStr(session.selectedQuest)}`;
+      levelInfo = getQuestLevelStr(session.selectedQuest, false, session.system);
     }
 
     const content = (roleId && args.type !== 'cancel') ? `<@&${roleId}>` : undefined;
@@ -1100,7 +1104,7 @@ export const postQuestVote = action({
         const q = opt.quest;
         embedTitle = `🗳️ Quest Proposal: ${q.name}`;
         embedColor = q.isDungeon ? 0xf97316 : 0x3b82f6;
-        const qLevel = getQuestLevelStr(q);
+        const qLevel = getQuestLevelStr(q, false, session?.system);
         const questUrl = session
           ? `${baseUrl}/sessions/${session._id}`
           : `${baseUrl}/world/${encodeURIComponent(opt.worldName)}`;
@@ -1147,7 +1151,7 @@ export const postQuestVote = action({
         const numEmoji = VOTE_NUMBER_EMOJIS[index] || `${index + 1}.`;
         if (opt.type === "quest") {
           const q = opt.quest;
-          const qLevel = getQuestLevelStr(q);
+          const qLevel = getQuestLevelStr(q, false, session?.system);
           let val = `**Level:** ${qLevel} • **World:** ${opt.worldName}`;
           if (q.reward) {
             val += `\n**Reward:** ${q.reward}`;
