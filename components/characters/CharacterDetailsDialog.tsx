@@ -479,7 +479,7 @@ export default function CharacterDetailsDialog({
                     {[
                       ['Activities spent', downtime.spentActions],
                       ['Sessions kept', downtime.sessionsKept],
-                      ['Sessions missed', downtime.sessionsMissed],
+                      ['Late sessions', downtime.sessionsLate],
                       ['Wasted', downtime.wasted],
                     ].map(([label, value]) => (
                       <div key={label} className="rounded-md bg-muted/30 border border-border/50 py-2">

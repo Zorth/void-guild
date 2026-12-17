@@ -38,6 +38,7 @@ export const getSessionDowntime = query({
         return {
           characterId: id,
           name: character.name,
+          level: character.lvl,
           isGM,
           bankedBefore: record ? record.bankedBefore : character.downtimeBanked ?? 0,
           record: record
@@ -134,14 +135,14 @@ export const getCharacterDowntime = query({
     let spentActions = 0
     let sessionsSpent = 0
     let sessionsKept = 0
-    let sessionsMissed = 0
+    let sessionsLate = 0
     let wasted = 0
     for (const r of records) {
       spentActions += r.spent
       wasted += r.wasted
+      if (!r.earned) sessionsLate++
       if (r.spent > 0) sessionsSpent++
-      else if (!r.earned) sessionsMissed++
-      else sessionsKept++
+      else if (r.earned) sessionsKept++
     }
     return {
       banked: character.downtimeBanked ?? 0,
@@ -149,7 +150,7 @@ export const getCharacterDowntime = query({
       spentActions,
       sessionsSpent,
       sessionsKept,
-      sessionsMissed,
+      sessionsLate,
       wasted,
       sessionsTracked: records.length,
     }

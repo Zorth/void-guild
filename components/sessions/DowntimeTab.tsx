@@ -9,6 +9,7 @@ import { Id } from '@/convex/_generated/dataModel'
 import { MAX_BANKED_DOWNTIME, resolveDowntime } from '@/convex/downtimeHelpers'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import DowntimeHelpers from './DowntimeHelpers'
 import { cn } from '@/lib/utils'
 
 interface Draft {
@@ -18,7 +19,7 @@ interface Draft {
 
 /**
  * Voidmaster helper for the start of a session: mark who spends how many downtime activities,
- * who keeps theirs for later and who was late and missed out.
+ * who keeps theirs for later and who was on time to earn a new one.
  */
 export default function DowntimeTab({ sessionId }: { sessionId: Id<'sessions'> }) {
   const rows = useQuery(api.downtime.getSessionDowntime, { sessionId })
@@ -61,7 +62,7 @@ export default function DowntimeTab({ sessionId }: { sessionId: Id<'sessions'> }
         <p>
           Everyone earns <b>1</b> downtime activity per session and can save up to <b>{MAX_BANKED_DOWNTIME}</b>.
           Spend any amount you have; whatever is left is kept, and anything over {MAX_BANKED_DOWNTIME} is wasted.
-          Mark a character as <b>late</b> if they get no new activity this session.
+          Arriving <b>on time</b> earns the new activity. A late character doesn&apos;t earn one, but can still spend what they saved.
         </p>
       </div>
 
@@ -75,7 +76,7 @@ export default function DowntimeTab({ sessionId }: { sessionId: Id<'sessions'> }
         const update = (patch: Partial<Draft>) =>
           setDrafts((d) => ({ ...d, [row.characterId]: { ...draft, ...patch } }))
         const dirty = !saved || saved.earned !== draft.earned || saved.spent !== result.spent
-        const outcome = result.spent > 0 ? 'Spends' : !draft.earned ? 'Missed' : 'Keeps'
+        const outcome = result.spent > 0 ? 'Spends' : !draft.earned ? 'Late' : 'Keeps'
 
         return (
           <div key={row.characterId} className="p-4 rounded-xl bg-card/60 border border-border/60 space-y-3">
@@ -102,10 +103,10 @@ export default function DowntimeTab({ sessionId }: { sessionId: Id<'sessions'> }
               <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  checked={!draft.earned}
-                  onChange={(e) => update({ earned: !e.target.checked })}
+                  checked={draft.earned}
+                  onChange={(e) => update({ earned: e.target.checked })}
                 />
-                Late, no new activity
+                On time (earns a new activity)
               </label>
 
               <div className="flex items-center gap-2">
@@ -135,6 +136,8 @@ export default function DowntimeTab({ sessionId }: { sessionId: Id<'sessions'> }
               </div>
             </div>
 
+            <DowntimeHelpers characterLevel={row.level} />
+
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="text-xs">
                 <span
@@ -142,7 +145,7 @@ export default function DowntimeTab({ sessionId }: { sessionId: Id<'sessions'> }
                     'font-bold',
                     outcome === 'Spends' && 'text-purple-300',
                     outcome === 'Keeps' && 'text-emerald-400',
-                    outcome === 'Missed' && 'text-muted-foreground'
+                    outcome === 'Late' && 'text-muted-foreground'
                   )}
                 >
                   {outcome}
