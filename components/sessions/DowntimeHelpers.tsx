@@ -11,6 +11,7 @@ import {
   type Proficiency,
   type SpellRarity,
 } from '@/convex/downtimeHelpers'
+import { HelpHint } from '@/components/ui/help-hint'
 import { cn } from '@/lib/utils'
 
 type HelperKind = 'income' | 'spell'
@@ -105,20 +106,26 @@ export default function DowntimeHelpers({ characterLevel }: { characterLevel: nu
 
       {open === 'spell' && (
         <div className="p-3 rounded-lg bg-muted/20 border border-border/50 space-y-3 text-xs">
-          <label className="flex items-center gap-1.5">
-            Spell level
-            <select
-              className={selectClass}
-              value={spellLevel}
-              onChange={(e) => setSpellLevel(Number(e.target.value))}
-            >
-              {LEARN_SPELL_TABLE.map((r) => (
-                <option key={r.level} value={r.level}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5">
+              Spell level
+              <select
+                className={selectClass}
+                value={spellLevel}
+                onChange={(e) => setSpellLevel(Number(e.target.value))}
+              >
+                {LEARN_SPELL_TABLE.map((r) => (
+                  <option key={r.level} value={r.level}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <HelpHint>
+              Success pays the full price, critical success half. Failure costs nothing, critical failure half.
+              Uncommon is +2 DC and rare +5 DC; the Voidmaster can adjust.
+            </HelpHint>
+          </div>
           <div className="grid grid-cols-3 gap-2 text-center">
             {(['common', 'uncommon', 'rare'] as SpellRarity[]).map((rarity) => (
               <div key={rarity} className="rounded-md bg-card/60 border border-border/50 py-2 px-1">
@@ -130,10 +137,6 @@ export default function DowntimeHelpers({ characterLevel }: { characterLevel: nu
               </div>
             ))}
           </div>
-          <p className="text-muted-foreground">
-            Success pays the full price, critical success half ({(spell.priceGP / 2).toLocaleString('en-US')} gp).
-            Failure costs nothing, critical failure half. Uncommon is +2 DC and rare +5 DC; the Voidmaster can adjust.
-          </p>
         </div>
       )}
     </div>

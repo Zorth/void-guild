@@ -1,5 +1,6 @@
 'use client'
 
+import QuestRewardGuide from './QuestRewardGuide'
 import { useAdminMode } from '@/components/AdminModeProvider'
 import { useState, useEffect } from 'react'
 import { useMutation, useQuery } from 'convex/react'
@@ -668,6 +669,12 @@ export default function QuestDialog({ isOpen, onClose, worldId, isWorldOwner = f
                 />
               </div>
             </div>
+
+            <QuestRewardGuide
+              levelPF={hasMultipleEntrances ? null : levelPF}
+              rewardType={rewardType}
+              moneyGP={parseFloat(rewardMoneyGP) || 0}
+            />
           </div>
 
           <div className="space-y-2">

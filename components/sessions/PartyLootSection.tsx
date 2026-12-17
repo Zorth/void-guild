@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
+import TreasureGuide from './TreasureGuide'
 import {
   Dialog,
   DialogContent,
@@ -583,6 +584,18 @@ export default function PartyLootSection({
           </Dialog>
         )}
       </div>
+
+      {/* Treasure guideline check for the Voidmaster (Pathfinder only, never restricts) */}
+      {session.canManage && session.system === 'PF' && (
+        <TreasureGuide
+          loot={loot}
+          defaultLevel={session.level ?? (session as any).quest?.levelPF ?? (session as any).quest?.level}
+          attendingIds={session.attendingCharacters.map((c: Doc<'characters'>) => c._id as string)}
+          distribution={(session as any).lootDistribution}
+          maxPlayers={session.maxPlayers}
+          questPaysPerPerson={(session as any).quest?.rewardType === 'per_person'}
+        />
+      )}
 
       {/* VALUE & SHARE STATS BANNER */}
       {calculations && (

@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
+import QuestRewardGuide from '@/components/quests/QuestRewardGuide'
 import { Scroll, Sword, Trophy, Globe, Sparkles, AlertCircle, Coins, ArrowRight, Crown, Send } from 'lucide-react'
 import { CharacterRankIcon, cn } from '@/lib/utils'
 
@@ -456,6 +457,8 @@ export default function CharacterQuestDialog({
                 </p>
               </div>
             </div>
+
+            <QuestRewardGuide levelPF={levelPF} rewardType={rewardType} moneyGP={parseFloat(rewardMoneyGP) || 0} />
 
             {calculatedBreakdown && (
               <div className="rounded-lg border bg-gradient-to-br from-purple-950/40 via-muted/30 to-emerald-950/20 border-purple-500/30 p-3 space-y-2 text-xs">

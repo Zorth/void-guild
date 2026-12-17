@@ -9,6 +9,7 @@ import { Id } from '@/convex/_generated/dataModel'
 import { MAX_BANKED_DOWNTIME, resolveDowntime } from '@/convex/downtimeHelpers'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { HelpHint } from '@/components/ui/help-hint'
 import DowntimeHelpers from './DowntimeHelpers'
 import { cn } from '@/lib/utils'
 
@@ -55,15 +56,14 @@ export default function DowntimeTab({ sessionId }: { sessionId: Id<'sessions'> }
 
   return (
     <div className="space-y-4 max-w-3xl mx-auto w-full">
-      <div className="p-4 rounded-xl bg-card/60 border border-border/60 text-xs text-muted-foreground space-y-1">
-        <div className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-          <Hourglass className="h-4 w-4 text-purple-400" /> Downtime
-        </div>
-        <p>
-          Everyone earns <b>1</b> downtime activity per session and can save up to <b>{MAX_BANKED_DOWNTIME}</b>.
-          Spend any amount you have; whatever is left is kept, and anything over {MAX_BANKED_DOWNTIME} is wasted.
-          Arriving <b>on time</b> earns the new activity. A late character doesn&apos;t earn one, but can still spend what they saved.
-        </p>
+      <div className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+        <Hourglass className="h-4 w-4 text-purple-400" /> Downtime
+        <HelpHint>
+          Arriving on time earns <b>1</b> new downtime activity (the GM character earns one too). You can save up to{' '}
+          <b>{MAX_BANKED_DOWNTIME}</b>. Spend any amount you have; what is left is kept, and anything over{' '}
+          {MAX_BANKED_DOWNTIME} is wasted. A late character doesn&apos;t earn a new one but can still spend what they
+          saved, unless they missed the window in which you handle downtime.
+        </HelpHint>
       </div>
 
       {rows.map((row) => {
