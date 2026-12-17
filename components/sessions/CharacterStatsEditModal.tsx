@@ -374,7 +374,7 @@ export default function CharacterStatsEditModal({
               </div>
 
               {/* Perception */}
-              <div className="space-y-1.5 bg-background/40 p-2.5 rounded-lg border border-border/40">
+              <div className="space-y-1.5 sm:col-span-2 lg:col-span-4 bg-background/40 p-2.5 rounded-lg border border-border/40">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-amber-300">Perception</span>
                   <span className={cn(
@@ -389,7 +389,7 @@ export default function CharacterStatsEditModal({
                     type="number"
                     value={percBonus}
                     onChange={(e) => setPercBonus(parseInt(e.target.value) || 0)}
-                    className="h-7 text-xs font-mono w-16 text-center"
+                    className="h-7 text-xs font-mono w-20 shrink-0 text-center"
                     placeholder="Bonus"
                   />
                   <select

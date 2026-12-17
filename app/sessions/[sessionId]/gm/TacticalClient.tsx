@@ -72,7 +72,7 @@ export interface CombatEncounter {
 
 // Tactical local state interface
 interface TacticalLocalState {
-  // Array of 11 slots: 0-2 (top), 3-6 (left flank with corner seat), 7-10 (right flank with corner seat)
+  // Array of 11 slots: 0-1 (top; index 2 is retired and always empty), 3-6 (left flank with corner seat), 7-10 (right flank with corner seat)
   // Value is characterId or null
   tableSlots: (string | null)[]
   // Initiative overrides for character IDs
@@ -96,7 +96,8 @@ export interface TurnCombatant {
   groupId?: string
 }
 
-const TOTAL_SLOTS = 11 // 3 on top, 4 on left flank, 4 on right flank (corner seats included)
+const TOTAL_SLOTS = 11 // 2 on top (index 2 retired), 4 on left flank, 4 on right flank (corner seats included)
+const RETIRED_SLOT = 2 // the old third head seat made the boxes too thin to read; indices stay stable for saved layouts
 
 export default function TacticalClient({ sessionId }: { sessionId: string }) {
   const session = useQuery(api.sessions.getSession, { sessionId })
@@ -338,14 +339,14 @@ export default function TacticalClient({ sessionId }: { sessionId: string }) {
 
       // Filter out characters that are no longer attending
       const validCharIdSet = new Set(attendingCharacters.map((c) => c._id as string))
-      slots = slots.map((cid) => (cid && validCharIdSet.has(cid) ? cid : null))
+      slots = slots.map((cid, i) => (cid && i !== RETIRED_SLOT && validCharIdSet.has(cid) ? cid : null))
 
       // Place any characters not yet placed in first available slot
       const placedCharIds = new Set(slots.filter(Boolean))
       const unplaced = attendingCharacters.filter((c) => !placedCharIds.has(c._id as string))
 
       for (const char of unplaced) {
-        const emptyIndex = slots.findIndex((s) => s === null)
+        const emptyIndex = slots.findIndex((s, i) => s === null && i !== RETIRED_SLOT)
         if (emptyIndex !== -1) {
           slots[emptyIndex] = char._id
         }
@@ -1136,10 +1137,10 @@ export default function TacticalClient({ sessionId }: { sessionId: string }) {
     )
   }
 
-  // Head of Table (Top slots): 0, 1, 2
+  // Head of Table (Top slots): 0, 1 (2 is retired)
   // Left Flank (4 slots, extending to corner): 3, 4, 5, 6
   // Right Flank (4 slots, extending to corner): 7, 8, 9, 10
-  const topSlotIndices = [0, 1, 2]
+  const topSlotIndices = [0, 1]
   const leftSlotIndices = [3, 4, 5, 6]
   const rightSlotIndices = [7, 8, 9, 10]
 
@@ -1356,7 +1357,7 @@ export default function TacticalClient({ sessionId }: { sessionId: string }) {
               <div className="flex flex-col gap-3">
                 {/* TOP SLOTS */}
                 {isEditMode ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {topSlotIndices.map((idx, i) => renderSlot(idx, `Head ${i + 1}`))}
                   </div>
                 ) : topOccupiedSlots.length === 0 ? (
@@ -1367,12 +1368,8 @@ export default function TacticalClient({ sessionId }: { sessionId: string }) {
                   <div className="grid grid-cols-1 max-w-sm sm:max-w-md mx-auto w-full">
                     {renderSlot(topOccupiedSlots[0], 'Head')}
                   </div>
-                ) : topOccupiedSlots.length === 2 ? (
-                  <div className="grid grid-cols-2 gap-3 w-full">
-                    {topOccupiedSlots.map((idx, i) => renderSlot(idx, `Head ${i + 1}`))}
-                  </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 gap-3 w-full">
                     {topOccupiedSlots.map((idx, i) => renderSlot(idx, `Head ${i + 1}`))}
                   </div>
                 )}
