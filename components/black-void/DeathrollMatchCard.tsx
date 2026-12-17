@@ -226,7 +226,7 @@ export default function DeathrollMatchCard({
               {rolling ? 'Rolling...' : settling ? `${rollingText} 1 - ${lastRoll.outOf.toLocaleString()}...` : 'Current Roll Range'}
             </span>
             <span className="text-3xl text-rose-400 flex items-baseline gap-1">
-              <span className="text-base font-mono text-muted-foreground">0 &mdash;</span>
+              <span className="text-base font-mono text-muted-foreground">1 &mdash;</span>
               <RollReel
                 value={match.currentRollMax ?? match.deathrollValue}
                 range={currentMax}
