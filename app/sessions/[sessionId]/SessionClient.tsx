@@ -1163,8 +1163,16 @@ export default function SessionClient() {
                                                 )}
                                             </div>
                                             <div className="flex flex-wrap gap-1.5">
-                                                {availableEntrances((q as any).dungeonEntrances, (q as any).currentDungeonLevel).map((ent: any, idx: number) => {
+                                                {([...((q as any).dungeonEntrances ?? [])] as any[]).sort((a, b) => a.startLevel - b.startLevel).map((ent: any, idx: number) => {
                                                     const isSelected = (q as any).currentDungeonLevel === ent.startLevel
+                                                    // Entrances onto cleared floors stay visible as a single struck-through line
+                                                    if (ent.startLevel < ((q as any).currentDungeonLevel || 1)) {
+                                                        return (
+                                                            <span key={idx} className="px-2 py-1 text-[11px] text-muted-foreground/60 line-through">
+                                                                {ent.name}
+                                                            </span>
+                                                        )
+                                                    }
                                                     return (
                                                         <button
                                                             key={idx}

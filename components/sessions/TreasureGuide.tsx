@@ -16,14 +16,21 @@ interface TreasureGuideProps {
   maxPlayers?: number
   /** Linked quest paying each hired adventurer: starts the guide in per-person mode. */
   questPaysPerPerson?: boolean
+  /** Dungeon quest: lets the Voidmaster prepare loot for a deeper floor (the level rises with each floor). */
+  dungeon?: {
+    currentFloor: number
+    totalFloors: number
+    levelAtFloor: (floor: number) => number | undefined
+  }
 }
 
 const fmt = (n: number) => `${Math.round(n * 100) / 100} gp`
 
 /** Shows how close the entered loot is to the Pathfinder treasure guidelines. Never restricts anything. */
-export default function TreasureGuide({ loot, defaultLevel, attendingIds, distribution, maxPlayers, questPaysPerPerson }: TreasureGuideProps) {
+export default function TreasureGuide({ loot, defaultLevel, attendingIds, distribution, maxPlayers, questPaysPerPerson, dungeon }: TreasureGuideProps) {
   const [level, setLevel] = useState(defaultLevel ?? 1)
   const [partySizeOverride, setPartySizeOverride] = useState<number | null>(null)
+  const [floor, setFloor] = useState(dungeon?.currentFloor ?? 1)
   const [modeOverride, setModeOverride] = useState<TreasureMode | null>(null)
   const mode: TreasureMode = modeOverride ?? (questPaysPerPerson ? 'perPerson' : 'session')
 
@@ -49,13 +56,33 @@ export default function TreasureGuide({ loot, defaultLevel, attendingIds, distri
           <HelpHint>
             Compares the loot you entered with the Pathfinder 2e treasure guideline (GM Core Table 10-9) for the
             level. Items are counted at full price; coins and trade goods count as currency, and items should be
-            about {pct(TARGET_ITEM_SHARE)} of the loot. By default the target is a flat amount per session, so it
+            about {pct(TARGET_ITEM_SHARE)} of the loot. For a dungeon the level follows the entrance you picked and
+            you can prepare for a deeper floor, which raises the level by 1 per floor. By default the target is a flat amount per session, so it
             doesn&apos;t change when players join or leave. Switch to &quot;Per person&quot; when a patron pays each
             hired adventurer, then the target is the per-person amount times the party size. A linked quest that pays
             per person switches this on by itself. It is only a guide and never restricts you.
           </HelpHint>
         </span>
         <div className="flex items-center gap-3">
+          {dungeon && dungeon.totalFloors > dungeon.currentFloor && (
+            <label className="flex items-center gap-1.5 text-muted-foreground">
+              Floor
+              <select
+                className="h-7 rounded-md border border-border/60 bg-background px-1.5 text-xs text-foreground"
+                value={floor}
+                onChange={(e) => {
+                  const next = Number(e.target.value)
+                  setFloor(next)
+                  const lvl = dungeon.levelAtFloor(next)
+                  if (lvl !== undefined) setLevel(lvl)
+                }}
+              >
+                {Array.from({ length: dungeon.totalFloors - dungeon.currentFloor + 1 }, (_, i) => dungeon.currentFloor + i).map((f) => (
+                  <option key={f} value={f}>{f}{f === dungeon.currentFloor ? ' (now)' : ''}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="flex items-center gap-1.5 text-muted-foreground">
             Level
             <select

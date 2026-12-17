@@ -28,7 +28,7 @@ import {
 import { getLevelBadgeStyle, getDualLevelBadgeStyle, CharacterRankIcon, cn, formatInGameYear } from '@/lib/utils'
 import { Doc, Id } from '@/convex/_generated/dataModel'
 import { api } from '@/convex/_generated/api'
-import { useAction } from 'convex/react'
+import { useAction, useMutation } from 'convex/react'
 import { toast } from 'sonner'
 import { useState, useMemo } from 'react'
 import { availableEntrances } from '@/convex/dungeonHelpers'
@@ -70,6 +70,24 @@ export default function SessionManagement({
   const [isInGameDateDialogOpen, setIsInGameDateDialogOpen] = useState(false)
   const [isResyncing, setIsResyncing] = useState(false)
   const resyncDiscord = useAction(api.discord.resyncSessionDiscord)
+  const setDungeonLevel = useMutation(api.quests.setDungeonLevel)
+
+  // Picks the dungeon quest together with the entrance the party takes, so the session level follows it.
+  const handlePickEntrance = async (quest: any, ent: { name: string; startLevel: number; levelPF?: number; levelDnD?: number }) => {
+    try {
+      await setDungeonLevel({
+        questId: quest._id,
+        level: ent.startLevel,
+        levelPF: ent.levelPF,
+        levelDnD: ent.levelDnD,
+      })
+      onSelectQuest(quest._id)
+      setIsQuestDialogOpen(false)
+      toast.success(`${quest.name}: starting at ${ent.name} (Floor ${ent.startLevel})`)
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to switch entrance')
+    }
+  }
 
   const handleResyncDiscord = async () => {
     setIsResyncing(true)
@@ -278,21 +296,44 @@ export default function SessionManagement({
                                         {quest.isDungeon && availableEntrances((quest as any).dungeonEntrances, quest.currentDungeonLevel).length > 0 && (
                                             <div className="flex flex-wrap items-center gap-1 text-[9px] text-orange-300">
                                                 <span className="font-semibold flex items-center gap-0.5">
-                                                    <DoorOpen className="h-2.5 w-2.5" /> Entrances:
+                                                    <DoorOpen className="h-2.5 w-2.5" /> Start at:
                                                 </span>
-                                                {availableEntrances((quest as any).dungeonEntrances, quest.currentDungeonLevel).map((ent: any, idx: number) => {
+                                                {([...((quest as any).dungeonEntrances ?? [])] as any[]).sort((a, b) => a.startLevel - b.startLevel).map((ent: any, idx: number) => {
+                                                    // Entrances onto cleared floors stay visible as a single struck-through line
+                                                    if (ent.startLevel < (quest.currentDungeonLevel || 1)) {
+                                                        return (
+                                                            <span key={idx} className="px-1 text-muted-foreground/60 line-through">
+                                                                {ent.name}
+                                                            </span>
+                                                        )
+                                                    }
                                                     const isActive = (quest.currentDungeonLevel || 1) === ent.startLevel
+                                                    const entLevel = session.system === 'PF' ? ent.levelPF : ent.levelDnD
                                                     return (
                                                         <span
                                                             key={idx}
+                                                            role="button"
+                                                            tabIndex={0}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation()
+                                                                void handlePickEntrance(quest, ent)
+                                                            }}
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                                    e.preventDefault()
+                                                                    e.stopPropagation()
+                                                                    void handlePickEntrance(quest, ent)
+                                                                }
+                                                            }}
+                                                            title={`Start this session at ${ent.name} (Floor ${ent.startLevel})`}
                                                             className={cn(
-                                                                "px-1 py-0.2 rounded border font-mono",
+                                                                "px-1 py-0.2 rounded border font-mono cursor-pointer transition-colors",
                                                                 isActive 
                                                                     ? "bg-orange-500/25 border-orange-500/60 text-orange-200 font-bold"
-                                                                    : "bg-muted/40 border-border/30 text-muted-foreground"
+                                                                    : "bg-muted/40 border-border/30 text-muted-foreground hover:bg-orange-500/20 hover:text-orange-200"
                                                             )}
                                                         >
-                                                            {ent.name}: Floor {ent.startLevel}
+                                                            {ent.name}: Floor {ent.startLevel}{entLevel !== undefined ? ` · Lvl ${entLevel}` : ''}
                                                         </span>
                                                     )
                                                 })}
