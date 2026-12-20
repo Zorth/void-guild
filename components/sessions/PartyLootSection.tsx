@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useMemo } from 'react'
+import { useAdminMode } from '@/components/AdminModeProvider'
 import { Doc, Id } from '@/convex/_generated/dataModel'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '@/convex/_generated/api'
@@ -76,6 +77,8 @@ export default function PartyLootSection({
   showObjectiveTracker = false,
   className,
 }: PartyLootSectionProps) {
+  const { isAdmin } = useAdminMode()
+  const canManage = session.isOwner || isAdmin
   const addLoot = useMutation(api.sessions.addLoot)
   const editLoot = useMutation(api.sessions.editLoot)
   const deleteLoot = useMutation(api.sessions.deleteLoot)
@@ -426,7 +429,7 @@ export default function PartyLootSection({
           </p>
         </div>
 
-        {session.canManage && (
+        {canManage && (
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
               <Button
@@ -604,7 +607,7 @@ export default function PartyLootSection({
       </div>
 
       {/* Treasure guideline check for the Voidmaster (Pathfinder only, never restricts) */}
-      {session.canManage && session.system === 'PF' && (
+      {canManage && session.system === 'PF' && (
         <TreasureGuide
           key={`${(session as any).quest?._id ?? 'none'}-${(session as any).quest?.currentDungeonLevel ?? 0}`}
           loot={loot}
@@ -852,7 +855,7 @@ export default function PartyLootSection({
                           >
                             <User className={cn('h-2.5 w-2.5 shrink-0', isMyChar ? 'text-primary' : 'text-muted-foreground')} />
                             <span className="truncate max-w-[100px]">{isMyChar ? `${charName} (You)` : charName}</span>
-                            {(isMyChar || session.canManage) && (
+                            {(isMyChar || canManage) && (
                               <button
                                 onClick={() => handleUnclaim(item.id, cId)}
                                 className="hover:text-destructive transition-colors ml-0.5"
@@ -883,7 +886,7 @@ export default function PartyLootSection({
                       )}
                     </div>
 
-                    {session.canManage && (
+                    {canManage && (
                       <div className="flex items-center gap-1 border-l pl-2 border-border/40">
                         <Button
                           variant="ghost"
@@ -1009,7 +1012,7 @@ export default function PartyLootSection({
       )}
 
       {/* GUILDMASTER CUT ASSIGNMENT BUTTON */}
-      {session.canManage && (
+      {canManage && (
         <div className="flex items-center justify-end pt-2 border-t border-border/40">
           <Dialog open={isGuildmasterDialogOpen} onOpenChange={setIsGuildmasterDialogOpen}>
             <DialogTrigger asChild>

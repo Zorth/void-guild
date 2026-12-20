@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
+import { useAdminMode } from '@/components/AdminModeProvider'
 import { cn } from '@/lib/utils'
 import { computeLootShares, getItemRecipients, isDistributionActive, type LootDistribution } from '@/convex/lootDistribution'
 import LootDistributionDialog from './LootDistributionDialog'
@@ -76,6 +77,8 @@ interface LootListProps {
 }
 
 export default function LootList({ session, userCharacterIds }: LootListProps) {
+    const { isAdmin } = useAdminMode()
+    const canManage = session.isOwner || isAdmin
     const addLoot = useMutation(api.sessions.addLoot)
     const editLoot = useMutation(api.sessions.editLoot)
     const deleteLoot = useMutation(api.sessions.deleteLoot)
@@ -463,7 +466,7 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                         Session Loot
                     </h3>
                 </div>
-                {session.canManage && (
+                {canManage && (
                     <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
                         <DialogTrigger asChild>
                             <Button size="sm" onClick={resetForm} className="h-8 gap-1.5 cursor-pointer">
@@ -837,7 +840,7 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                 <Card className="border-dashed bg-muted/20">
                     <CardContent className="py-8 text-center space-y-3">
                         <p className="text-muted-foreground text-sm">No loot recorded for this session yet.</p>
-                        {session.quest && session.canManage && (
+                        {session.quest && canManage && (
                             <div className="flex flex-col items-center gap-2 pt-1">
                                 <Button
                                     size="sm"
@@ -943,7 +946,7 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                             )}
                                         </div>
 
-                                        {session.canManage && (
+                                        {canManage && (
                                             <div className="flex items-center gap-0.5 shrink-0 -mr-1 -mt-0.5">
                                                 <Button 
                                                     variant="ghost" 
@@ -1013,7 +1016,7 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
                                                         >
                                                             <User className={cn("h-2.5 w-2.5 shrink-0", isMyChar ? "text-primary" : "text-muted-foreground")} />
                                                             <span className="truncate max-w-[100px]">{isMyChar ? `${charName} (You)` : charName}</span>
-                                                            {(isMyChar || session.canManage) && (
+                                                            {(isMyChar || canManage) && (
                                                                 <button 
                                                                     onClick={() => handleUnclaim(item.id, charId)}
                                                                     className="hover:text-destructive transition-colors ml-0.5 cursor-pointer"
@@ -1179,7 +1182,7 @@ export default function LootList({ session, userCharacterIds }: LootListProps) {
             )}
 
             {/* Guildmaster Assignment & Loot Management at the bottom of the loot section */}
-            {session.canManage && (
+            {canManage && (
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/40">
                     {loot.length > 0 ? (
                         <Button 

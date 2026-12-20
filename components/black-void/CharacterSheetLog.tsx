@@ -730,7 +730,7 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
                           <div className="min-w-0 break-words">
                             <span className="font-bold text-foreground">Deathroll Bet Won</span>
                             <span className="text-muted-foreground block sm:inline sm:ml-2">
-                              vs {bet.opponentName} ({bet.lossReason === 'timeout' ? 'by 24h Timeout' : 'Rolled a 0'})
+                              vs {bet.opponentName} ({bet.lossReason === 'timeout' ? 'by 24h Timeout' : 'Rolled a 1'})
                             </span>
                           </div>
                         </div>
@@ -912,7 +912,7 @@ export default function CharacterSheetLog({ characterId }: CharacterSheetLogProp
                           <div className="min-w-0 break-words">
                             <span className="font-bold text-foreground">Deathroll Bet Lost</span>
                             <span className="text-muted-foreground block sm:inline sm:ml-2">
-                              vs {bet.opponentName} ({bet.lossReason === 'timeout' ? 'Missed 24h Window' : 'Rolled a 0'})
+                              vs {bet.opponentName} ({bet.lossReason === 'timeout' ? 'Missed 24h Window' : 'Rolled a 1'})
                             </span>
                           </div>
                         </div>
