@@ -109,3 +109,9 @@ All backend code in `convex/` must strictly adhere to the following platform res
 * **Picking an entrance for a session**: the Select Quest dialog (`SessionManagement.tsx`) lists entrances as buttons; clicking one runs `quests.setDungeonLevel` and then selects the quest, so the session level follows. The tactical Treasure Guide follows the quest level and has a Floor selector to prepare loot for deeper floors.
 * **Quest edit modal** (`components/quests/QuestDialog.tsx`): help text lives in `HelpHint` (?) popovers (`components/ui/help-hint.tsx`, hover or tap). `DungeonFloorDiagram.tsx` draws the floor layout, floating beside the modal at `xl` and inline below that.
 * **Discord bot**: `getQuestLevelStr` is duplicated in `discord-bot/src/voidguild/discordHelpers.ts` (with a local `availableEntrances`). Keep both copies in sync and redeploy the bot; it is not run from this repo.
+
+## 11. Usage Forecast
+
+* The admin **Usage Stats** dialog (`components/UsageStatsDialog.tsx`) starts with `components/UsageForecast.tsx`: function calls and database I/O against the free plan caps, with a month-end projection and spike detection. Caps and thresholds live in `convex/usageAnalysis.ts` (pure, client-importable).
+* Data: the hourly cron `usageForecast.pull` reads the deployment's own beta `/api/v1/get_current_usage` and keeps one `usageDays` row per UTC day for 62 days. It needs `CONVEX_USAGE_KEY` (a deploy key) in the Convex env, set with `npx convex env set --prod CONVEX_USAGE_KEY "<key>"`; without it the dialog shows the setup step. The `overview` query returns raw records and the client runs `analyze` (queries can't read the clock).
+* Warnings are in-UI only: banners in the dialog, and the user-menu entry reads "Usage Stats (limit warning)" when a metric is `warn` or `danger`. The scan-based stats below it (`usageStats.ts`) are separate and still cost database I/O when run.

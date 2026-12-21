@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, RefreshCw, XCircle } from 'l
 import { toast } from 'sonner'
 import { api } from '@/convex/_generated/api'
 import { Button } from '@/components/ui/button'
+import { UsageForecast } from '@/components/UsageForecast'
 import {
   Dialog,
   DialogContent,
@@ -140,10 +141,12 @@ export function UsageStatsDialog({ open, onOpenChange }: { open: boolean; onOpen
         <DialogHeader>
           <DialogTitle>Usage stats</DialogTitle>
           <DialogDescription>
-            Database size and growth measured from the app, compared with Convex Free/Starter limits. Function calls and
-            bandwidth are not available to the app; check the Convex dashboard for those.
+            Function calls and database I/O are tracked hourly with a month-end forecast. Database size and growth are
+            measured on demand, compared with Convex Free/Starter limits.
           </DialogDescription>
         </DialogHeader>
+
+        <UsageForecast enabled={open} />
 
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={handleRefresh} disabled={isRefreshing}>
@@ -199,13 +202,6 @@ export function UsageStatsDialog({ open, onOpenChange }: { open: boolean; onOpen
                   </div>
                 ))
               )}
-              <div className="flex gap-2 rounded border border-zinc-700 bg-zinc-900 p-2 text-xs text-zinc-300">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
-                <span>
-                  Not checked here: function calls (1M/month) and database I/O (1 GB/month). Only the Convex dashboard
-                  can show those, so use the dashboard link above to see whether you are over.
-                </span>
-              </div>
             </section>
 
             <section className="space-y-3">

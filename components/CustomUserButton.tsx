@@ -11,6 +11,8 @@ import { DragonHeadIcon } from '@/components/characters/MembershipBadge'
 import AchievementsModal from '@/components/AchievementsModal'
 import { ApiKeyDialog } from '@/components/ApiKeyDialog'
 import { NotificationsDialog } from '@/components/NotificationsDialog'
+import { usageNeedsAttention } from '@/components/UsageForecast'
+import { useUsageForecast } from '@/lib/useUsageForecast'
 
 export default function CustomUserButton() {
   const [isAchievementsOpen, setIsAchievementsOpen] = useState(false)
@@ -19,6 +21,8 @@ export default function CustomUserButton() {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
   const [isUsageOpen, setIsUsageOpen] = useState(false)
   const isAdmin = useQuery(api.sessions.isAdminQuery)
+  const forecast = useUsageForecast(isAdmin === true)
+  const usageAlert = usageNeedsAttention(forecast?.metrics)
 
   return (
     <>
@@ -57,8 +61,8 @@ export default function CustomUserButton() {
           />
           {isAdmin ? (
             <UserButton.Action
-              label="Usage Stats"
-              labelIcon={<Gauge className="h-4 w-4 text-emerald-400" />}
+              label={usageAlert ? 'Usage Stats (limit warning)' : 'Usage Stats'}
+              labelIcon={<Gauge className={`h-4 w-4 ${usageAlert ? 'text-amber-400' : 'text-emerald-400'}`} />}
               onClick={() => setIsUsageOpen(true)}
             />
           ) : null}

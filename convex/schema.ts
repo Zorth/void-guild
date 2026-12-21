@@ -659,6 +659,13 @@ export default defineSchema({
         previousTakenAt: v.optional(v.number()),
         previousTables: v.optional(v.array(v.object({ name: v.string(), count: v.number(), bytes: v.number(), maxDocBytes: v.number() }))),
     }).index('by_key', ['key']),
+    // One row per UTC day of the deployment's own function-call / database I/O usage (hourly cron, see usageForecast.ts).
+    usageDays: defineTable({
+        date: v.string(), // YYYY-MM-DD, UTC
+        updatedAt: v.number(),
+        seedStatus: v.optional(v.string()),
+        metrics: v.record(v.string(), v.object({ day: v.number(), month: v.number() })),
+    }).index('by_date', ['date']),
 })
 
 

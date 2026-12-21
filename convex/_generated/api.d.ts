@@ -41,6 +41,8 @@ import type * as quotes from "../quotes.js";
 import type * as roles from "../roles.js";
 import type * as sessions from "../sessions.js";
 import type * as treasureGuide from "../treasureGuide.js";
+import type * as usageAnalysis from "../usageAnalysis.js";
+import type * as usageForecast from "../usageForecast.js";
 import type * as usageStats from "../usageStats.js";
 import type * as users from "../users.js";
 import type * as voidObjectives from "../voidObjectives.js";
@@ -86,6 +88,8 @@ declare const fullApi: ApiFromModules<{
   roles: typeof roles;
   sessions: typeof sessions;
   treasureGuide: typeof treasureGuide;
+  usageAnalysis: typeof usageAnalysis;
+  usageForecast: typeof usageForecast;
   usageStats: typeof usageStats;
   users: typeof users;
   voidObjectives: typeof voidObjectives;

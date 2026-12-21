@@ -63,4 +63,14 @@ crons.interval(
   internal.notifications.refreshNotificationFeedCache
 );
 
+/**
+ * Hourly snapshot of the deployment's own function-call and database I/O usage for the admin
+ * usage forecast. Does nothing until CONVEX_USAGE_KEY is set.
+ */
+crons.cron(
+  "pull convex usage",
+  "5 * * * *",
+  internal.usageForecast.pull
+);
+
 export default crons;
